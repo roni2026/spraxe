@@ -1,0 +1,42 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, 'Noto Sans', sans-serif;
+  --font-heading: ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+  --color-brand: #0f48a2;
+}
+
+@layer base {
+  body {
+    @apply bg-white text-gray-900 antialiased;
+  }
+  ::selection {
+    background: rgb(15 72 162 / 0.18);
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Cart icon physical response after add-to-cart */
+@keyframes cart-bump {
+  0% { transform: perspective(300px) scale(1) rotate(0); }
+  30% { transform: perspective(300px) translateZ(-14px) scale(0.86, 0.8) rotate(-8deg); filter: drop-shadow(0 0 10px rgb(255 255 255 / 0.7)); }
+  60% { transform: perspective(300px) translateZ(6px) scale(1.12) rotate(5deg); }
+  100% { transform: perspective(300px) scale(1) rotate(0); }
+}
+.cart-bump { animation: cart-bump 560ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+@keyframes float-y {
+  0%, 100% { transform: translateY(0) rotateX(14deg) rotateY(-18deg); }
+  50% { transform: translateY(-10px) rotateX(10deg) rotateY(-8deg); }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}

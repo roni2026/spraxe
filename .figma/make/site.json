@@ -1,0 +1,10 @@
+{
+  "description": "Enhance your online shopping experience with immersive 3D animations that showcase products in detail, making browsing more engaging and visually impressive.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
