@@ -48,6 +48,78 @@ export default function Header() {
   useEffect(() => {
     if (sidebar && !cats.length) api.categories().then((c) => setCats(c.filter((x) => !x.parent_id))).catch(() => {})
   }, [sidebar, cats.length])
+  useEffect(() => {
+    let timer = 0
+    let flyer: HTMLElement | null = null
+    let animation: Animation | null = null
+    let disposed = false
+
+    const launch = () => {
+      if (
+        disposed ||
+        !matchMedia('(max-width: 767px)').matches ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.hidden
+      ) return
+
+      const source = document.querySelector<HTMLElement>('[data-logo-s-mark]')
+      const target = Array.from(document.querySelectorAll<HTMLElement>('[data-cart-target]')).find((element) => element.offsetParent !== null)
+      if (!source || !target) return
+
+      const from = source.getBoundingClientRect()
+      const to = target.getBoundingClientRect()
+      if (from.top < 0 || from.bottom > window.innerHeight || !from.width || !to.width) return
+
+      flyer = source.cloneNode(true) as HTMLElement
+      flyer.removeAttribute('data-logo-s-mark')
+      Object.assign(flyer.style, {
+        position: 'fixed',
+        left: `${from.left}px`,
+        top: `${from.top}px`,
+        width: `${from.width}px`,
+        height: `${from.height}px`,
+        opacity: '1',
+        zIndex: '9999',
+        display: 'block',
+        pointerEvents: 'none',
+        transformStyle: 'preserve-3d',
+        willChange: 'transform, opacity, filter',
+      })
+      document.body.appendChild(flyer)
+
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2)
+      const dy = to.top + to.height / 2 - (from.top + from.height / 2)
+      animation = flyer.animate(
+        [
+          { transform: 'translate3d(0,0,0) rotateY(0deg) rotateZ(0deg) scale(1)', opacity: 0, filter: 'drop-shadow(0 0 0 transparent)' },
+          { transform: 'translate3d(0,0,24px) rotateY(720deg) rotateZ(8deg) scale(1.2)', opacity: 1, filter: 'drop-shadow(0 4px 5px rgb(0 0 0 / .35))', offset: 0.3 },
+          { transform: `translate3d(${dx * 0.28}px,-42px,38px) rotateY(1080deg) rotateZ(-12deg) scale(1.05)`, opacity: 1, filter: 'drop-shadow(0 8px 8px rgb(0 0 0 / .3))', offset: 0.52 },
+          { transform: `translate3d(${dx * 0.76}px,${dy * 0.58 - 28}px,12px) rotateY(1420deg) rotateZ(10deg) scale(.58)`, opacity: 1, filter: 'drop-shadow(0 5px 5px rgb(0 0 0 / .22))', offset: 0.8 },
+          { transform: `translate3d(${dx}px,${dy}px,-40px) rotateY(1620deg) rotateZ(0deg) scale(.08)`, opacity: 0, filter: 'drop-shadow(0 0 0 transparent)' },
+        ],
+        { duration: 1650, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' },
+      )
+      animation.onfinish = () => {
+        flyer?.remove()
+        flyer = null
+        animation = null
+        window.dispatchEvent(new Event('cart:bump'))
+      }
+    }
+
+    const repeat = () => {
+      launch()
+      if (!disposed) timer = window.setTimeout(repeat, 8000)
+    }
+    timer = window.setTimeout(repeat, 2600)
+
+    return () => {
+      disposed = true
+      clearTimeout(timer)
+      animation?.cancel()
+      flyer?.remove()
+    }
+  }, [])
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -86,7 +158,7 @@ export default function Header() {
               <a href={href('/')} className="hidden md:flex" aria-label="Spraxe home"><Logo3D className="h-14 md:h-20" /></a>
             </div>
             <div className="md:hidden absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-              <a href={href('/')} aria-label="Spraxe home"><Logo3D className="h-14" /></a>
+              <a href={href('/')} aria-label="Spraxe home"><Logo3D className="h-14" mobileFlyingMark /></a>
             </div>
             <form onSubmit={submit} className="flex-1 max-w-2xl hidden md:block">
               <div className="relative">
