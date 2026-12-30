@@ -170,7 +170,7 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
         setPhone11('');
         setOtp('');
 
-        if (profile?.role === 'admin') router.push('/admin');
+        if ((await supabase.rpc('my_admin_features')).data?.length) router.push('/admin');
         else if (profile?.role === 'seller') router.push('/seller');
         else if (profile?.role === 'seller') router.push('/seller');
         else router.refresh();

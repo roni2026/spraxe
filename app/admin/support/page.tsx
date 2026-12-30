@@ -40,7 +40,8 @@ type Ticket = any;
 const BUCKET = 'support-attachments';
 
 export default function SupportDashboard() {
-  const { user, profile } = useAuth();
+  const { user, profile, permissions } = useAuth();
+  const authorized = permissions?.includes('support');
   const router = useRouter();
   const { toast } = useToast();
 
@@ -230,7 +231,7 @@ export default function SupportDashboard() {
   }, [pinned]);
 
   useEffect(() => {
-    if (!user || profile?.role !== 'admin') {
+    if (!user || !authorized) {
       router.push('/');
       return;
     }

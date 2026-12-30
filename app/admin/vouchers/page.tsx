@@ -54,7 +54,8 @@ const toLocalDatetimeInput = (iso: string | null): string => {
 };
 
 export default function AdminVouchersPage() {
-  const { user, profile } = useAuth();
+  const { user, profile, permissions } = useAuth();
+  const authorized = permissions?.includes('vouchers');
   const router = useRouter();
   const { toast } = useToast();
 
@@ -65,7 +66,7 @@ export default function AdminVouchersPage() {
   const [q, setQ] = useState('');
 
   useEffect(() => {
-    if (!user || profile?.role !== 'admin') {
+    if (!user || !authorized) {
       router.push('/');
       return;
     }

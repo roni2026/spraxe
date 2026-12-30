@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase/client';
 import { Profile } from '@/lib/supabase/types';
 
 interface AuthContextType {
+  permissions: string[] | null;
   user: User | null;
   profile: Profile | null;
   loading: boolean;
@@ -14,6 +15,7 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType>({
+  permissions: null,
   user: null,
   profile: null,
   loading: true,
@@ -25,6 +27,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const [access, setAccess] = useState<{ id: string; keys: string[] } | null>(null);
+  const permissions = access && access.id === user?.id ? access.keys : null;
+
+  useEffect(() => {
+    setAccess(null);
+    if (!user) return;
+    const id = user.id;
+    let active = true;
+    let version = 0;
+    async function refresh() {
+      const request = ++version;
+      const { data, error } = await supabase.rpc('my_admin_features');
+      if (active && request === version) {
+        setAccess({ id, keys: !error && Array.isArray(data) ? data : [] });
+      }
+    }
+    refresh();
+    window.addEventListener('focus', refresh);
+    const timer = window.setInterval(refresh, 60000);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', refresh);
+      window.clearInterval(timer);
+    };
+  }, [user?.id]);
 
   const fetchProfile = async (userId: string) => {
     const { data, error } = await supabase
@@ -100,7 +128,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ user, permissions, profile, loading, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

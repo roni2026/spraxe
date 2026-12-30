@@ -203,7 +203,8 @@ function payStatusMeta(s: any) {
 export default function AdminReportsPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { user, profile } = useAuth();
+  const { user, profile, permissions } = useAuth();
+  const authorized = permissions?.includes('reports');
 
   const [tab, setTab] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [loading, setLoading] = useState(true);
@@ -245,7 +246,7 @@ export default function AdminReportsPage() {
       router.push('/login');
       return;
     }
-    if (profile && profile.role !== 'admin') {
+    if (!authorized) {
       router.push('/');
     }
   }, [user, profile, router]);
@@ -269,7 +270,7 @@ export default function AdminReportsPage() {
 
   // Fetch report whenever controls change
   useEffect(() => {
-    if (!user || (profile && profile.role !== 'admin')) return;
+    if (!user || !authorized) return;
     void loadReport();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -308,7 +309,7 @@ export default function AdminReportsPage() {
 
   async function fetchOrders(start: Date, end: Date): Promise<OrderRow[]> {
     const { data, error } = await supabase
-      .from('orders')
+      .from('staff_sales')
       .select('id, order_number, created_at, status, total, total_amount, payment_method, payment_status')
       .gte('created_at', start.toISOString())
       .lte('created_at', end.toISOString())
@@ -382,7 +383,7 @@ export default function AdminReportsPage() {
     let items: ItemRow[] = [];
     if (countedOrderIds.length > 0) {
       const { data: itemData, error: itemErr } = await supabase
-        .from('order_items')
+        .from('staff_sales_items')
         .select('id, order_id, product_id, product_name, quantity, total_price')
         .in('order_id', countedOrderIds);
 

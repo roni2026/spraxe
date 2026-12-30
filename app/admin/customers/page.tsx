@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
-import { useAuth } from '@/lib/auth/auth-context';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,7 +23,6 @@ interface Customer {
 }
 
 export default function CustomersPage() {
-  const { user, profile } = useAuth();
   const { toast } = useToast();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,20 +42,13 @@ export default function CustomersPage() {
 
       if (error) throw error;
 
-      // Try to get order stats for each customer
-      const customersWithStats = await Promise.all(
-        (data || []).map(async (c: any) => {
-          try {
-            const { count } = await supabase
-              .from('orders')
-              .select('*', { count: 'exact', head: true })
-              .eq('user_id', c.id);
-            return { ...c, total_orders: count || 0 };
-          } catch {
-            return { ...c, total_orders: 0 };
-          }
-        })
-      );
+      const counts = await supabase.rpc('staff_order_counts');
+      if (counts.error) throw counts.error;
+      const totals = new Map((counts.data || []).map((row: { customer_id: string; orders_count: number }) =>
+        [row.customer_id, row.orders_count] as const));
+      const customersWithStats = (data || []).map((customer: Customer) => ({
+        ...customer, total_orders: totals.get(customer.id) ?? 0,
+      }));
 
       setCustomers(customersWithStats as Customer[]);
     } catch (err: any) {

@@ -107,7 +107,8 @@ function slugify(input: string) {
 }
 
 export default function AdminBlogsPage() {
-  const { user, profile } = useAuth();
+  const { user, profile, permissions } = useAuth();
+  const authorized = permissions?.includes('blogs');
   const router = useRouter();
   const { toast } = useToast();
 
@@ -131,7 +132,7 @@ export default function AdminBlogsPage() {
   }, [drafts, selectedId]);
 
   useEffect(() => {
-    if (!user || profile?.role !== 'admin') {
+    if (!user || !authorized) {
       router.push('/');
       return;
     }

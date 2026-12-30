@@ -378,7 +378,8 @@ function RichTextEditor({
 /* ================= Page ================= */
 
 export default function NewProductPage() {
-  const { user, profile } = useAuth();
+  const { user, profile, permissions } = useAuth();
+  const authorized = permissions?.includes('products');
   const router = useRouter();
   const { toast } = useToast();
 
@@ -423,7 +424,7 @@ export default function NewProductPage() {
   ]);
 
   useEffect(() => {
-    if (user && profile?.role !== 'admin' && profile?.role !== 'seller') {
+    if (user && !authorized && profile?.role !== 'seller') {
       router.push('/');
       return;
     }
@@ -465,7 +466,7 @@ export default function NewProductPage() {
     setFormData((p) => ({ ...p, category_id: '' }));
   };
 
-  const isAdmin = profile?.role === 'admin';
+  const isAdmin = !!authorized;
   const remainingUploads = MAX_IMAGES - uploadedImages.length;
 
   async function onPickFiles(files: FileList | null) {

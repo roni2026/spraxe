@@ -84,7 +84,8 @@ import {
 } from '@/components/admin/seo/shared';
 
 export default function AdminSeoPage() {
-  const { user, profile } = useAuth();
+  const { user, profile, permissions } = useAuth();
+  const authorized = permissions?.includes('seo');
   const router = useRouter();
   const { toast } = useToast();
 
@@ -210,7 +211,7 @@ export default function AdminSeoPage() {
   }, [toast]);
 
   useEffect(() => {
-    if (!user || profile?.role !== 'admin') {
+    if (!user || !authorized) {
       router.push('/');
       return;
     }
@@ -336,10 +337,9 @@ export default function AdminSeoPage() {
 
     for (let i = 0; i < work.length; i++) {
       const { it, payload } = work[i];
-      const { error } = await supabase
-        .from(it.kind === 'product' ? 'products' : 'categories')
-        .update(payload)
-        .eq('id', it.id);
+      const { error } = await supabase.rpc('staff_edit_seo', {
+        kind: it.kind, item_id: it.id, fields: payload,
+      });
       if (error) failed++;
       else {
         ok++;
@@ -420,10 +420,9 @@ export default function AdminSeoPage() {
         seo_description: seoDescription.trim() || null,
         seo_keywords: seoKeywords.trim() || null,
       };
-      const { error } = await supabase
-        .from(editing.kind === 'product' ? 'products' : 'categories')
-        .update(payload)
-        .eq('id', editing.id);
+      const { error } = await supabase.rpc('staff_edit_seo', {
+        kind: editing.kind, item_id: editing.id, fields: payload,
+      });
       if (error) throw error;
 
       const apply = (prev: SeoItem[]) =>

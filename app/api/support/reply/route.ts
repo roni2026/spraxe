@@ -1,8 +1,11 @@
+import { requireFeature } from '@/lib/auth/require-feature';
 // app/api/support/reply/route.ts
 import { NextResponse } from 'next/server';
 
 export async function POST(req: Request) {
   try {
+    const denied = await requireFeature(req, 'support');
+    if (denied) return denied;
     const { ticketId, customerEmail, subject, message, agentName } = await req.json();
 
     // 1. Validation

@@ -44,7 +44,7 @@ import {
 } from 'lucide-react';
 
 export function Header() {
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, permissions, signOut } = useAuth();
   const { itemCount } = useCart();
   const { count: wishlistCount } = useWishlist();
   const router = useRouter();
@@ -545,7 +545,7 @@ export function Header() {
                         </>
                       )}
 
-                      {profile?.role === 'admin' && (
+                      {!!permissions?.length && (
                         <>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem onClick={() => router.push('/admin')} className="rounded-lg cursor-pointer">

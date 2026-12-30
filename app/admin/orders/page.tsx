@@ -187,7 +187,8 @@ function PaymentBlock({
 }
 
 export default function OrdersManagement() {
-  const { user, profile } = useAuth();
+  const { user, profile, permissions } = useAuth();
+  const authorized = permissions?.includes('orders');
   const router = useRouter();
   const { toast } = useToast();
 
@@ -199,7 +200,7 @@ export default function OrdersManagement() {
   const [sort, setSort] = useState<SortKey>('newest');
 
   useEffect(() => {
-    if (!user || profile?.role !== 'admin') {
+    if (!user || !authorized) {
       router.push('/');
       return;
     }

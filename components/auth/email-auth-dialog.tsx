@@ -136,7 +136,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
         setSignInEmail('');
         setSignInPassword('');
 
-        if (p?.role === 'admin') router.push('/admin');
+        if ((await supabase.rpc('my_admin_features')).data?.length) router.push('/admin');
         else if (p?.role === 'seller') router.push('/seller');
         else router.refresh();
       }

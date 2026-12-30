@@ -49,7 +49,7 @@ export default function SqlRunnerPage() {
     try {
       const response = await fetch('/api/sql-runner', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await supabase.auth.getSession()).data.session?.access_token },
         body: JSON.stringify({ sql, connectionString: connectionString || undefined }),
       });
 

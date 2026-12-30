@@ -464,17 +464,8 @@ function ReviewsSection({
       setUserId(uid);
 
       if (uid) {
-        // your dashboard uses profile.role === 'admin'
-        // product page uses profiles.is_admin in your old code
-        // We'll support BOTH: check role OR is_admin.
-        const { data: prof } = await supabase
-          .from('profiles')
-          .select('role, is_admin')
-          .eq('id', uid)
-          .maybeSingle();
-
-        const admin = String((prof as any)?.role || '').toLowerCase() === 'admin' || !!(prof as any)?.is_admin;
-        setIsAdmin(admin);
+        const { data: permissions } = await supabase.rpc('my_admin_features');
+        if (alive) setIsAdmin(!!permissions?.includes('reviews'));
       } else {
         setIsAdmin(false);
       }

@@ -35,7 +35,8 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function CategoriesManagement() {
-  const { user, profile } = useAuth();
+  const { user, profile, permissions } = useAuth();
+  const authorized = permissions?.includes('categories');
   const router = useRouter();
   const { toast } = useToast();
   
@@ -55,7 +56,7 @@ export default function CategoriesManagement() {
   });
 
   useEffect(() => {
-    if (!user || profile?.role !== 'admin') {
+    if (!user || !authorized) {
       // router.push('/'); // Uncomment for strict role check
       return;
     }

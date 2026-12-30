@@ -1,3 +1,4 @@
+import { requireFeature } from '@/lib/auth/require-feature';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
@@ -6,6 +7,8 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
+    const denied = await requireFeature(req, 'sql-runner');
+    if (denied) return denied;
     const body = await req.json();
     const { sql, connectionString } = body;
 
@@ -37,6 +40,9 @@ export async function POST(req: NextRequest) {
         supabaseUrl = parts[0].trim();
         supabaseKey = parts[1].trim();
       } else if (connectionString.startsWith('https://')) {
+        if (connectionString !== process.env.NEXT_PUBLIC_SUPABASE_URL) {
+          return NextResponse.json({ error: 'Use the configured project URL' }, { status: 400 });
+        }
         supabaseUrl = connectionString;
         supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
       } else {
@@ -127,7 +133,7 @@ export async function POST(req: NextRequest) {
     // If all methods fail, return a helpful error with setup instructions
     return NextResponse.json({
       error: 'Could not execute raw SQL. No execution method available.',
-      hint: 'To enable the SQL Runner, do ONE of the following:\n\n1. Set DATABASE_URL in your environment variables (recommended):\n   DATABASE_URL=postgresql://postgres:PASSWORD@db.kybgrsqqvejbvjediowo.supabase.co:5432/postgres\n\n2. Or create an exec_sql function in Supabase SQL Editor:\n   CREATE OR REPLACE FUNCTION exec_sql(query text) RETURNS json AS $$\n   DECLARE result json;\n   BEGIN\n     EXECUTE \'SELECT json_agg(row_to_json(t)) FROM (\' || query || \') t\' INTO result;\n     RETURN result;\n   END;\n   $$ LANGUAGE plpgsql SECURITY DEFINER;',
+      hint: 'Configure DATABASE_URL on the server.',
       sql: trimmedSql,
     }, { status: 500 });
   } catch (err: any) {

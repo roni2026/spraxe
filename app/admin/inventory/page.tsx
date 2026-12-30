@@ -184,7 +184,8 @@ function sanitizeFileName(name: string) {
 }
 
 export default function InventoryPage() {
-  const { user, profile } = useAuth();
+  const { user, profile, permissions } = useAuth();
+  const authorized = permissions?.includes('inventory');
   const router = useRouter();
   const { toast } = useToast();
 
@@ -275,7 +276,7 @@ export default function InventoryPage() {
 
   // auth gate
   useEffect(() => {
-    if (!user || profile?.role !== 'admin') {
+    if (!user || !authorized) {
       router.push('/');
       return;
     }
@@ -436,14 +437,14 @@ export default function InventoryPage() {
   };
 
   useEffect(() => {
-    if (!user || profile?.role !== 'admin') return;
+    if (!user || !authorized) return;
     void fetchProducts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, debouncedQ, activeFilter, approvalFilter, stockFilter, sort, showVariants, page]);
 
   // realtime updates
   useEffect(() => {
-    if (!user || profile?.role !== 'admin') return;
+    if (!user || !authorized) return;
 
     const ch = supabase
       .channel('inventory-live')

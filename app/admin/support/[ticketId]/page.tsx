@@ -84,7 +84,8 @@ const typeBadge = (t?: string) => {
 };
 
 export default function TicketDetailPage({ params }: TicketPageProps) {
-  const { user, profile } = useAuth();
+  const { user, profile, permissions } = useAuth();
+  const authorized = permissions?.includes('support');
   const router = useRouter();
   const { toast } = useToast();
 
@@ -259,7 +260,7 @@ export default function TicketDetailPage({ params }: TicketPageProps) {
   /* ================= Fetch ================= */
 
   useEffect(() => {
-    if (!user || profile?.role !== 'admin') {
+    if (!user || !authorized) {
       router.push('/');
       return;
     }
@@ -495,7 +496,7 @@ export default function TicketDetailPage({ params }: TicketPageProps) {
       if (sendEmailOnSend && targetEmail) {
         await fetch('/api/support/reply', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await supabase.auth.getSession()).data.session?.access_token },
           body: JSON.stringify({
             ticketId: ticket.id,
             customerEmail: targetEmail,

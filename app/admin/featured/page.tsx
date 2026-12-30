@@ -88,7 +88,8 @@ async function getImageDimensionsFromFile(file: File): Promise<{ width: number; 
 }
 
 export default function FeaturedImagesManagement() {
-  const { user, profile } = useAuth();
+  const { user, profile, permissions } = useAuth();
+  const authorized = permissions?.includes('featured');
   const router = useRouter();
   const { toast } = useToast();
 
@@ -118,7 +119,7 @@ export default function FeaturedImagesManagement() {
   const bannerMobileFileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    if (!user || profile?.role !== 'admin') {
+    if (!user || !authorized) {
       router.push('/');
       return;
     }

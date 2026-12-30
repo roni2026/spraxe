@@ -169,7 +169,7 @@ function AuthForms({
           .single();
 
         toast({ title: 'Signed in', description: 'Welcome back!' });
-        router.push(profile?.role === 'admin' ? '/admin' : profile?.role === 'seller' ? '/seller' : '/');
+        router.push((await supabase.rpc('my_admin_features')).data?.length ? '/admin' : profile?.role === 'seller' ? '/seller' : '/');
       }
     } catch (error: any) {
       toast({ title: 'Sign in failed', description: error.message || 'Please try again.', variant: 'destructive' });
