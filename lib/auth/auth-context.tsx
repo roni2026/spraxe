@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
+import { panelAccess } from '@/lib/auth/panel-access';
 import { supabase } from '@/lib/supabase/client';
 import { Profile } from '@/lib/supabase/types';
 
@@ -41,9 +42,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let version = 0;
     async function refresh() {
       const request = ++version;
-      const { data, error } = await supabase.rpc('my_admin_features');
+      const access = await panelAccess(supabase, id);
       if (active && request === version) {
-        setAccess({ id, unavailable: !!error, keys: !error && Array.isArray(data) ? data : [] });
+        setAccess({ id, ...access });
       }
     }
     refresh();

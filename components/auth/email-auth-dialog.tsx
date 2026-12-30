@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { panelAccess } from '@/lib/auth/panel-access';
 import { supabase } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -136,7 +137,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
         setSignInEmail('');
         setSignInPassword('');
 
-        if ((await supabase.rpc('my_admin_features')).data?.length) router.push('/admin');
+        if ((await panelAccess(supabase, data.user.id)).keys.length) router.push('/admin');
         else if (p?.role === 'seller') router.push('/seller');
         else router.refresh();
       }

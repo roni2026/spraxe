@@ -23,7 +23,23 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
   const home = path === '/admin';
   const allowed = keys.some(key => path === featureLink(key) ||
     (key === 'support' && /^\/admin\/support\/[^/]+$/.test(path)));
-  if (home && keys.includes('access')) return children;
+  const legacy = keys.includes('legacy-dashboard');
+  if (legacy && path === '/admin/access') return (
+    <main className="mx-auto max-w-xl space-y-4 p-8">
+      <Link href="/admin" className="underline">Back to dashboard</Link>
+      <h1 className="text-2xl font-bold">Finish staff permissions setup</h1>
+      <p>Supabase could not find the staff permissions function. The database owner needs to apply the staff access migration before anyone can assign permissions.</p>
+      <p>Once setup is complete, refresh this page.</p>
+      <button className="rounded-lg bg-blue-900 px-4 py-2 text-white" onClick={() => window.location.reload()}>Check again</button>
+    </main>
+  );
+  if (home && (legacy || keys.includes('access'))) return <>
+    {legacy && <aside role="status" className="bg-amber-50 px-5 py-3 text-sm text-amber-950">
+      Limited admin access. Some data and actions may be unavailable until Supabase setup is complete.{' '}
+      <Link className="underline" href="/admin/access">View setup details</Link>
+    </aside>}
+    {children}
+  </>;
   if (allowed) return <>
     <nav aria-label="Staff shortcuts" className="flex gap-4 overflow-x-auto whitespace-nowrap bg-slate-950 px-5 py-3 text-sm text-white">
       <Link href="/admin" className="font-semibold">Workspace</Link>

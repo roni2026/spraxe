@@ -210,7 +210,7 @@ function ReviewsButton({ onClick, count }: { onClick: () => void; count: number 
 
 export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
   const { user, profile, permissions } = useAuth();
-  const authorized = permissions?.includes(reviewsOnly ? 'reviews' : 'access');
+  const authorized = permissions?.includes(reviewsOnly ? 'reviews' : 'access') || permissions?.includes('legacy-dashboard');
   const router = useRouter();
   const { toast } = useToast();
 
@@ -707,7 +707,7 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
       {
         group: 'Administration',
         items: [
-          { href: '/admin/access', icon: <Users className="h-4 w-4" />, label: 'Staff permissions' },
+          { href: '/admin/access', icon: <Users className="h-4 w-4" />, label: permissions?.includes('legacy-dashboard') ? 'Finish permissions setup' : 'Staff permissions' },
           ...(permissions?.includes('sql-runner') ? [{ href: '/admin/sql-runner', icon: <Database className="h-4 w-4" />, label: 'SQL Runner' }] : []),
         ],
       },

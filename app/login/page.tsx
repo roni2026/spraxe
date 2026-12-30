@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { SafeImage } from '@/components/ui/safe-image';
+import { panelAccess } from '@/lib/auth/panel-access';
 import { supabase } from '@/lib/supabase/client';
 import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
@@ -169,7 +170,7 @@ function AuthForms({
           .single();
 
         toast({ title: 'Signed in', description: 'Welcome back!' });
-        router.push((await supabase.rpc('my_admin_features')).data?.length ? '/admin' : profile?.role === 'seller' ? '/seller' : '/');
+        router.push((await panelAccess(supabase, data.user.id)).keys.length ? '/admin' : profile?.role === 'seller' ? '/seller' : '/');
       }
     } catch (error: any) {
       toast({ title: 'Sign in failed', description: error.message || 'Please try again.', variant: 'destructive' });
