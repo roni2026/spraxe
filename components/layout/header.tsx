@@ -214,6 +214,44 @@ export function Header() {
   // the nav is reachable without scrolling all the way to the top.
   const [hideHeader, setHideHeader] = useState(false);
 
+  useEffect(() => {
+    let timer = 0;
+    let flyer: HTMLElement | null = null;
+    let animation: Animation | null = null;
+    let disposed = false;
+
+    const launch = () => {
+      if (disposed || !window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) return;
+      const source = document.querySelector<HTMLElement>('[data-mobile-logo-mark]');
+      const target = document.querySelector<HTMLElement>('[data-mobile-cart-target]');
+      if (!source || !target) return;
+      const from = source.getBoundingClientRect();
+      const to = target.getBoundingClientRect();
+      if (!from.width || from.top < 0 || from.bottom > window.innerHeight) return;
+
+      flyer = source.cloneNode(true) as HTMLElement;
+      flyer.removeAttribute('data-mobile-logo-mark');
+      Object.assign(flyer.style, { position: 'fixed', left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, opacity: '1', zIndex: '9999', display: 'block', pointerEvents: 'none', transformStyle: 'preserve-3d', willChange: 'transform, opacity, filter' });
+      document.body.appendChild(flyer);
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+      const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      animation = flyer.animate([
+        { transform: 'translate3d(0,0,0) rotateY(0deg) scale(1)', opacity: 0 },
+        { transform: 'translate3d(0,0,24px) rotateY(720deg) scale(1.2)', opacity: 1, offset: .3 },
+        { transform: `translate3d(${dx * .3}px,-42px,38px) rotateY(1080deg) scale(1.05)`, opacity: 1, offset: .52 },
+        { transform: `translate3d(${dx * .76}px,${dy * .58 - 28}px,12px) rotateY(1420deg) scale(.58)`, opacity: 1, offset: .8 },
+        { transform: `translate3d(${dx}px,${dy}px,-40px) rotateY(1620deg) scale(.08)`, opacity: 0 },
+      ], { duration: 1650, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' });
+      animation.onfinish = () => {
+        flyer?.remove(); flyer = null; animation = null;
+        target.animate([{ transform: 'scale(1)' }, { transform: 'scale(.82) rotate(-8deg)' }, { transform: 'scale(1.18) rotate(5deg)' }, { transform: 'scale(1)' }], { duration: 520, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+      };
+    };
+    const repeat = () => { launch(); if (!disposed) timer = window.setTimeout(repeat, 8000); };
+    timer = window.setTimeout(repeat, 2600);
+    return () => { disposed = true; window.clearTimeout(timer); animation?.cancel(); flyer?.remove(); };
+  }, []);
+
   // Close drawer when route changes
   useEffect(() => {
     setCategorySidebarOpen(false);
@@ -410,7 +448,7 @@ export function Header() {
 
             {/* Mobile centered logo */}
             <div className="md:hidden absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-              <Link href="/" className="flex items-center gap-2" aria-label="Spraxe home">
+              <Link href="/" className="relative flex items-center gap-2" aria-label="Spraxe home">
                 <Image
                   src="/header_white.png"
                   alt="Spraxe"
@@ -419,6 +457,9 @@ export function Header() {
                   className="h-14 sm:h-16 w-auto"
                   priority
                 />
+                <span data-mobile-logo-mark aria-hidden="true" className="pointer-events-none absolute left-[2.8%] top-[30.7%] h-[45.8%] w-[16.8%] overflow-hidden opacity-0">
+                  <img src="/header_white.png" alt="" className="absolute -left-[16.8%] -top-[67%] h-auto w-[595%] max-w-none" />
+                </span>
               </Link>
             </div>
 
@@ -675,7 +716,7 @@ export function Header() {
             <span className="text-[11px] font-medium text-white/90">Search</span>
           </button>
           <Link href="/cart" prefetch className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full relative rounded-lg active:bg-white/10 transition-colors touch-manipulation focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent]">
-            <ShoppingCart className="h-5 w-5 text-white" />
+            <span data-mobile-cart-target className="inline-flex"><ShoppingCart className="h-5 w-5 text-white" /></span>
             <span className="text-[11px] font-medium text-white/90">Cart</span>
             {itemCount > 0 && (
               <span className="absolute top-0.5 right-1/4">

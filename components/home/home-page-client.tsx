@@ -129,6 +129,7 @@ import { Product, Category } from '@/lib/supabase/types';
 import { dedupeByColorGroup } from '@/lib/utils/product-dedupe';
 import { parseSizeChart } from '@/lib/utils/size-chart';
 import { Header } from '@/components/layout/header';
+import Showcase3D from '@/components/three/Showcase3D';
 import { Footer } from '@/components/layout/footer';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -1024,6 +1025,8 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
           </div>
         </div>
       </section>
+
+      <Showcase3D />
 
       {/* Recently viewed — hidden on mobile */}
       {(recentlyViewedLoading || recentlyViewed.length > 0) && (

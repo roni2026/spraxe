@@ -1,5 +1,5 @@
 {
-  "name": "nextjs",
+  "name": "spraxe",
   "version": "0.1.0",
   "private": true,
   "engines": {
@@ -110,6 +110,10 @@
     "tailwindcss-animate": "^1.0.7",
     "typescript": "5.2.2",
     "vaul": "^0.9.9",
-    "zod": "^3.23.8"
+    "zod": "^3.23.8",
+    "@react-three/drei": "^9.122.0",
+    "@react-three/fiber": "^8.18.0",
+    "three": "0.182.0",
+    "@types/three": "0.182.0"
   }
 }
