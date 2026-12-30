@@ -1,5 +1,6 @@
 // app/layout.tsx
 
+import { jsonLdText } from '@/lib/seo/json-ld';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
@@ -36,43 +37,34 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     title: {
-      default: 'Spraxe Bangladesh — Apple Accessories, Gadgets & Computer Accessories',
-      template: '%s | Spraxe Bangladesh',
+      default: 'Spraxe Bangladesh | Gadgets, Watches, Fashion & Home Appliances',
+      template: '%s | Spraxe',
     },
     description:
-      'Buy Apple accessories, USB‑C hubs, adapters, chargers, cables, docks and gadgets in Bangladesh. Fast delivery, warranty support, and secure checkout.',
-    keywords: [
-      'Apple accessories Bangladesh',
-      'Apple gadget shop BD',
-      'USB-C hub price in BD',
-      'Thunderbolt dock Bangladesh',
-      'MacBook adapter Bangladesh',
-      'iPhone accessories Bangladesh',
-      'computer accessories Bangladesh',
-    ],
+      'Explore gadgets, computer accessories, fashion and home appliances at Spraxe Bangladesh.',
     applicationName: 'Spraxe',
     metadataBase,
     openGraph: {
       type: 'website',
       siteName: 'Spraxe Bangladesh',
-      title: 'Spraxe Bangladesh — Apple Accessories, Gadgets & Computer Accessories',
+      title: 'Spraxe Bangladesh | Gadgets, Watches, Fashion & Home Appliances',
       description:
-        'Shop Apple accessories and gadgets in Bangladesh — USB‑C hubs, adapters, chargers, cables and docks with fast delivery and warranty support.',
+        'Shop gadgets, power banks, earbuds, smartwatches, fashion and home appliances in Bangladesh.',
       url: '/',
       images: [
         {
           url: '/og.png',
           width: 1200,
           height: 630,
-          alt: 'Spraxe Bangladesh — Apple Accessories, Gadgets & Computer Accessories',
+          alt: 'Spraxe Bangladesh | Gadgets, Watches, Fashion & Home Appliances',
         },
       ],
     },
     twitter: {
       card: 'summary_large_image',
-      title: 'Spraxe Bangladesh — Apple Accessories, Gadgets & Computer Accessories',
+      title: 'Spraxe Bangladesh | Gadgets, Watches, Fashion & Home Appliances',
       description:
-        'Apple accessories & gadgets in Bangladesh — USB‑C hubs, adapters, chargers, cables and docks with fast delivery & warranty.',
+        'Shop gadgets, power banks, earbuds, smartwatches, fashion and home appliances in Bangladesh.',
       images: ['/og.png'],
     },
     icons: {
@@ -152,7 +144,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           type="application/ld+json"
           // eslint-disable-next-line react/no-danger
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
+            __html: jsonLdText({
               '@context': 'https://schema.org',
               '@type': 'Organization',
               name: 'Spraxe Bangladesh',
@@ -166,7 +158,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           type="application/ld+json"
           // eslint-disable-next-line react/no-danger
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify({
+            __html: jsonLdText({
               '@context': 'https://schema.org',
               '@type': 'WebSite',
               name: 'Spraxe Bangladesh',

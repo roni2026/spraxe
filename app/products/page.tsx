@@ -1,3 +1,4 @@
+import { listingMeta } from '@/lib/seo/listings';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import ProductsPageClient from '@/components/products/products-page-client';
@@ -12,11 +13,15 @@ import {
 // Public Supabase reads don't depend on user-specific cookies.
 export const revalidate = 300;
 
-export const metadata: Metadata = {
-  title: 'All Products',
-  description: 'Browse Spraxe products. Filter by category, price, supplier and tags.',
-  alternates: { canonical: '/products' },
-};
+export function generateMetadata({ searchParams }: { searchParams: SearchParams }): Metadata {
+  const { canonical, suffix, robots } = listingMeta('/products', searchParams);
+  return {
+    title: 'Shop All Products in Bangladesh' + suffix,
+    description: 'Compare prices and filter gadgets, fashion, watches and home appliances by category and availability at Spraxe.',
+    alternates: { canonical },
+    robots,
+  };
+}
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -29,7 +34,7 @@ function safeCsvList(v: string | undefined): string[] {
   if (!v) return [];
   return v
     .split(',')
-    .map((x) => decodeURIComponent(x).trim())
+    .map((x) => x.trim())
     .filter(Boolean);
 }
 

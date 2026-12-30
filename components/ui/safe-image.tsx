@@ -102,27 +102,13 @@ export function SafeImage({
 
   const isLocal = normalized.startsWith('/');
   const isData = normalized.startsWith('data:') || normalized.startsWith('blob:');
-  const useCloudinary = isCloudinaryEnabled() && isRemoteUrl(normalized) && !isData;
+  const useCloudinary = (isCloudinaryEnabled() || isCloudinaryUploadUrl(normalized)) && isRemoteUrl(normalized) && !isData;
 
   const remoteOkForNextImage =
     !useCloudinary &&
     preferNextImageForRemote &&
     isRemoteUrl(normalized) &&
     isSafeForNextImageRemote(normalized);
-
-  if (isLocal || remoteOkForNextImage) {
-    const { unoptimized, ...imgRest } = rest as any;
-    return (
-      <Image
-        src={normalized}
-        alt={alt}
-        fill={fill}
-        className={className}
-        unoptimized={unoptimized}
-        {...imgRest}
-      />
-    );
-  }
 
   const {
     width,
@@ -167,6 +153,7 @@ export function SafeImage({
   const [imgSrc, setImgSrc] = React.useState<string>(initial);
   const [imgSrcSet, setImgSrcSet] = React.useState<string | undefined>(initialSrcSet);
   React.useEffect(() => {
+    didFallbackRef.current = false;
     setImgSrc(initial);
     setImgSrcSet(initialSrcSet);
   }, [initial, initialSrcSet]);
@@ -195,6 +182,20 @@ export function SafeImage({
     const isProxied = imgSrc.startsWith('/api/image-proxy');
     setImgSrc(isProxied ? normalized : toProxyUrl(normalized));
   };
+
+  if (isLocal || remoteOkForNextImage) {
+    const { unoptimized, ...imgRest } = rest as any;
+    return (
+      <Image
+        src={normalized}
+        alt={alt}
+        fill={fill}
+        className={className}
+        unoptimized={unoptimized}
+        {...imgRest}
+      />
+    );
+  }
 
   // eslint-disable-next-line @next/next/no-img-element
   return (

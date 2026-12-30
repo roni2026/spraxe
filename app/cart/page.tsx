@@ -248,11 +248,11 @@ export default function CartPage() {
       await clearCart();
 
       // Trigger Invoice Email (non-blocking) for signed-in users
-      if (user?.email && json?.orderId) {
+      if (user?.email && token && json?.orderId) {
         fetch('/api/send-invoice', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ orderId: json.orderId, email: user.email }),
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ orderId: json.orderId }),
         }).catch(() => {});
       }
 

@@ -8,6 +8,7 @@ type CategoryLite = Pick<
   created_at?: Category['created_at'] | null;
 };
 
+import { categorySlug } from '@/lib/seo/categories';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { SafeImage } from '@/components/ui/safe-image';
@@ -468,7 +469,7 @@ const { toast } = useToast();
     if (!categories.length) return;
     const cat = categories.find((c) => c.id === categoryParam);
     if (!cat?.slug) return;
-    const url = buildUrl(`/${cat.slug}`, {});
+    const url = buildUrl(`/${categorySlug(cat.slug)}`, {});
 	    // avoid loops (normalize querystring ordering before comparing)
 	    const currentParams = new URLSearchParams(searchParams.toString());
 	    currentParams.sort();
@@ -684,7 +685,7 @@ const { toast } = useToast();
     suppressUrlSyncRef.current = true;
     markNavigating();
     const slug = newCategory ? categories.find((c) => c.id === newCategory)?.slug : null;
-    const targetPath = newCategory && slug ? `/${encodeURIComponent(String(slug))}` : '/products';
+    const targetPath = newCategory && slug ? `/${encodeURIComponent(categorySlug(String(slug)))}` : '/products';
     const url = buildUrl(targetPath, { page: '1' });
     router.replace(url);
   };
@@ -1278,7 +1279,7 @@ const { toast } = useToast();
                               )}
 
                               <Link
-                                href={`/products/${product.slug}`} prefetch
+                                href={`/products/${product.slug}`} prefetch={false}
                                 className="absolute inset-0 block"
                                 aria-label={`View ${product.name}`}
                               >
@@ -1301,7 +1302,7 @@ const { toast } = useToast();
 
                             <div className="p-3 flex flex-col flex-1">
                               <Link
-                                href={`/products/${product.slug}`} prefetch
+                                href={`/products/${product.slug}`} prefetch={false}
                                 className="flex-1"
                               >
                                 <h3 className="text-sm font-medium text-gray-900 line-clamp-2 mb-2 min-h-[2.5rem] hover:text-blue-900 transition">
@@ -1360,7 +1361,7 @@ const { toast } = useToast();
                           <CardContent className="p-3 flex gap-3">
                             <div className="h-20 w-20 rounded-lg bg-gray-100 overflow-hidden flex-shrink-0 relative">
                               <Link
-                                href={`/products/${product.slug}`} prefetch
+                                href={`/products/${product.slug}`} prefetch={false}
                                 className="absolute inset-0 block"
                                 aria-label={`View ${product.name}`}
                               >
@@ -1393,7 +1394,7 @@ const { toast } = useToast();
 
                             <div className="flex-1 min-w-0">
                               <Link
-                                href={`/products/${product.slug}`} prefetch
+                                href={`/products/${product.slug}`} prefetch={false}
                               >
                                 <div className="font-semibold text-gray-900 truncate hover:text-blue-900 transition">
                                   {highlightText(product.name, debouncedSearch)}

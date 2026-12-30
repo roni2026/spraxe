@@ -1,12 +1,15 @@
 // app/api/support/confirm/route.ts
+import { requireFeature } from '@/lib/auth/require-feature';
 import { NextResponse } from 'next/server';
 
 export async function POST(req: Request) {
   try {
+    const denied = await requireFeature(req, 'support');
+    if (denied) return denied;
     const { ticketNumber, customerEmail, subject } = await req.json();
 
     // 1. Validation
-    if (!ticketNumber || !customerEmail) {
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(ticketNumber || '') || !customerEmail) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 

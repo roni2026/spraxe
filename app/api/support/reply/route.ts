@@ -2,6 +2,10 @@ import { requireFeature } from '@/lib/auth/require-feature';
 // app/api/support/reply/route.ts
 import { NextResponse } from 'next/server';
 
+function escapeHtml(value: string) {
+  return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
 export async function POST(req: Request) {
   try {
     const denied = await requireFeature(req, 'support');
@@ -37,7 +41,7 @@ export async function POST(req: Request) {
             <p>Dear Customer,</p>
 
             <div style="background:#f8fafc;padding:16px;border-left:4px solid #1e3a8a;margin:20px 0;border-radius:6px;">
-              ${message.replace(/\n/g, '<br>')}
+              ${escapeHtml(message).replace(/\n/g, '<br>')}
             </div>
 
             <p>If you have further questions, please reply directly to this email.</p>
@@ -45,8 +49,8 @@ export async function POST(req: Request) {
             <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
 
             <p style="font-size:12px;color:#666;text-align:center;">
-              Ticket ID: <strong>${ticketId}</strong><br>
-              Replied by: ${agentName || 'Spraxe Support Team'}
+              Ticket ID: <strong>${escapeHtml(ticketId)}</strong><br>
+              Replied by: ${escapeHtml(agentName || 'Spraxe Support Team')}
             </p>
 
             <p style="text-align:center;margin-top:16px;">

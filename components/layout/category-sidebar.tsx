@@ -1,5 +1,6 @@
 'use client';
 
+import { categorySlug } from '@/lib/seo/categories';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { SafeImage } from '@/components/ui/safe-image';
@@ -242,7 +243,7 @@ export function CategorySidebar({ isOpen, onClose }: CategorySidebarProps) {
                           </button>
                         ) : (
                           <Link
-                            href={`/${parent.slug}`}
+                            href={`/${categorySlug(parent.slug)}`}
                             onClick={onClose}
                             className={cnBtn('flex items-center gap-3 px-3 py-3 hover:bg-gray-50')}
                           >
@@ -261,7 +262,7 @@ export function CategorySidebar({ isOpen, onClose }: CategorySidebarProps) {
                                 {parent.children.map((child) => (
                                   <Link
                                     key={String(child.id)}
-                                    href={`/${child.slug}`}
+                                    href={`/${categorySlug(child.slug)}`}
                                     onClick={onClose}
                                     className="block rounded-lg px-3 py-2 text-sm text-gray-700 hover:bg-white hover:shadow-sm hover:text-blue-700 transition"
                                   >

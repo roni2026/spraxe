@@ -1,6 +1,6 @@
+import { requireFeature } from '@/lib/auth/require-feature';
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { createServerSupabase } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,24 +33,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Cloudinary env vars missing.' }, { status: 500 });
   }
 
-  // Same auth pattern as /api/cloudinary/sign: the browser sends its access
-  // token as a Bearer header; a fresh server client cannot see the session
-  // otherwise and would always return 401.
-  try {
-    const authHeader = req.headers.get('authorization') || '';
-    const token = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
-    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    const supabase = createServerSupabase();
-    const { data } = await supabase.auth.getUser(token);
-    if (!data?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  } catch {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
   const body = await req.json().catch(() => ({} as any));
   const target = String(body.target || '');
   const publicId = target.startsWith('http') ? publicIdFromUrl(target) : target;
   if (!publicId) return NextResponse.json({ ok: false, skipped: 'not a cloudinary asset' });
+
+  const scope = /^spraxe\/(product-images|feature-image|blog-images)\/[a-zA-Z0-9_/-]+$/.exec(publicId);
+  if (!scope) return NextResponse.json({ error: 'Unknown asset folder' }, { status: 400 });
+  const denied = await requireFeature(req, scope[1] === 'product-images' ? 'inventory' : scope[1] === 'feature-image' ? 'featured' : 'blogs');
+  if (denied) return denied;
 
   const timestamp = Math.floor(Date.now() / 1000);
   const toSign = `public_id=${publicId}&timestamp=${timestamp}`;

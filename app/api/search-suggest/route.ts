@@ -1,3 +1,4 @@
+import { categorySlug } from '@/lib/seo/categories';
 import { NextResponse } from 'next/server';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { dedupeByColorGroup } from '@/lib/utils/product-dedupe';
@@ -6,7 +7,7 @@ export const revalidate = 0;
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const q = (searchParams.get('q') || '').trim();
+  const q = (searchParams.get('q') || '').replace(/[^\p{L}\p{M}\p{N} -]/gu, ' ').trim().slice(0, 80);
 
   if (!q || q.length < 2) {
     return NextResponse.json({ products: [], categories: [] }, { status: 200 });
@@ -26,6 +27,7 @@ export async function GET(req: Request) {
       .from('products')
       .select('id,name,slug,category_id,price,retail_price,images,stock_quantity,supplier_name,sku,tags,color_group_id,color_name,color_hex')
       .eq('is_active', true)
+      .eq('approval_status', 'approved')
       .is('color_name', null)
       .or(`name.ilike.${like},sku.ilike.${like}`)
       .order('is_featured', { ascending: false })
@@ -62,7 +64,7 @@ export async function GET(req: Request) {
   const categories = (categoriesRes.data || []).map((c: any) => ({
     id: c.id,
     name: c.name,
-    slug: c.slug,
+    slug: categorySlug(c.slug),
   }));
 
   return NextResponse.json(

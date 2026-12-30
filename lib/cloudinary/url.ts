@@ -24,7 +24,7 @@ export function isCloudinaryUploadUrl(src: string): boolean {
  */
 export function buildCloudinaryUrl(originalUrl: string, width?: number): string {
   if (!originalUrl) return originalUrl;
-  if (!CLOUDINARY_CLOUD) return originalUrl;
+  if (!CLOUDINARY_CLOUD && !isCloudinaryUploadUrl(originalUrl)) return originalUrl;
 
   const transforms = ['f_auto', 'q_auto', 'c_limit'];
   if (width && Number.isFinite(width)) transforms.push(`w_${Math.round(width)}`);
@@ -51,13 +51,7 @@ export function buildCloudinarySrcSet(originalUrl: string, widths: number[]): st
   return widths.map((w) => `${buildCloudinaryUrl(originalUrl, w)} ${w}w`).join(', ');
 }
 
-/**
- * Preload gallery images for instant thumbnail switches.
- *
- * Important: SafeImage often renders a base src WITHOUT an explicit width (when
- * using fill + sizes), so we preload that exact URL as well as common display
- * widths. Matching the cache key is what makes the swap feel instant.
- */
+// Warm one display-size image only on thumbnail intent.
 export function preloadImages(urls: string[], width = 828): void {
   if (typeof window === 'undefined') return;
   const seen = new Set<string>();
@@ -78,14 +72,6 @@ export function preloadImages(urls: string[], width = 828): void {
     }
   };
 
-  for (const raw of urls) {
-    if (!raw) continue;
-    // Exact base URL SafeImage uses when no width prop is passed (fill + sizes).
-    warm(buildCloudinaryUrl(raw));
-    // Display-size derivative for main gallery.
-    warm(buildCloudinaryUrl(raw, width));
-    // Common responsive candidates used by srcSet.
-    warm(buildCloudinaryUrl(raw, 512));
-    warm(buildCloudinaryUrl(raw, 1280));
-  }
+  if ((navigator as any).connection?.saveData) return;
+  for (const raw of urls) if (raw) warm(buildCloudinaryUrl(raw, width));
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { categorySlug, availableSlug } from '@/lib/seo/categories';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
@@ -80,6 +81,14 @@ export default function CategoriesManagement() {
   // (We only allow nesting 1 level deep usually, so parents are those without parent_id)
   const potentialParents = categories.filter(c => !c.parent_id);
 
+  const [search, setSearch] = useState('');
+  const query = search.trim().toLowerCase();
+  const matches = (c: Category) => [c.name, c.slug, categorySlug(c.slug)].some(v => v.toLowerCase().includes(query));
+  const slug = selectedCategory && selectedCategory.name.trim() === formData.name.trim()
+    ? categorySlug(selectedCategory.slug)
+    : availableSlug(formData.name, categories.find(c => c.id === formData.parent_id)?.slug || '',
+        categories.filter(c => c.id !== selectedCategory?.id).map(c => categorySlug(c.slug)));
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -92,7 +101,10 @@ export default function CategoriesManagement() {
       return;
     }
 
-    const slug = formData.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    if (!slug) {
+      toast({ title: 'Add a name with letters or numbers for the URL', variant: 'destructive' });
+      return;
+    }
     const parentId = formData.parent_id === 'none' ? null : formData.parent_id;
 
     if (selectedCategory) {
@@ -100,7 +112,7 @@ export default function CategoriesManagement() {
       const { error } = await supabase
         .from('categories')
         .update({
-          name: formData.name,
+          name: formData.name.trim(),
           slug,
           description: formData.description,
           parent_id: parentId,
@@ -121,7 +133,7 @@ export default function CategoriesManagement() {
       const { error } = await supabase
         .from('categories')
         .insert({
-          name: formData.name,
+          name: formData.name.trim(),
           slug,
           description: formData.description,
           parent_id: parentId,
@@ -182,7 +194,8 @@ export default function CategoriesManagement() {
   };
 
   // Organize for Display: Parent -> Children
-  const parents = categories.filter(c => !c.parent_id);
+  const parents = potentialParents.filter(parent => matches(parent) ||
+    categories.some(c => c.parent_id === parent.id && matches(c)));
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-b from-gray-50 via-white to-gray-50">
@@ -210,19 +223,21 @@ export default function CategoriesManagement() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Categories Hierarchy</CardTitle>
+            <CardTitle>Categories ({categories.length})</CardTitle>
+            <Input type="search" aria-label="Search categories" placeholder="Search by category, subcategory or URL"
+              value={search} onChange={e => setSearch(e.target.value)} />
           </CardHeader>
           <CardContent>
             {loading ? (
               <div className="space-y-4">
                 {[...Array(5)].map((_, i) => <div key={i} className="h-12 bg-gray-100 animate-pulse rounded" />)}
               </div>
-            ) : categories.length === 0 ? (
-              <p className="text-gray-600">No categories yet. Create your first one!</p>
+            ) : parents.length === 0 ? (
+              <p className="text-gray-600">{query ? 'No matching categories.' : 'No categories yet. Create your first one.'}</p>
             ) : (
               <div className="space-y-4">
                 {parents.map((parent) => {
-                  const children = categories.filter(c => c.parent_id === parent.id);
+                  const children = categories.filter(c => c.parent_id === parent.id && (matches(parent) || matches(c)));
                   return (
                     <div key={parent.id} className="border rounded-lg bg-white overflow-hidden shadow-sm">
                       {/* PARENT ROW */}
@@ -233,7 +248,7 @@ export default function CategoriesManagement() {
                            </div>
                            <div>
                               <h3 className="font-bold text-gray-900">{parent.name}</h3>
-                              <p className="text-xs text-gray-500">Order: {parent.sort_order} • {parent.slug}</p>
+                              <p className="text-xs text-gray-500">Order: {parent.sort_order} • /{categorySlug(parent.slug)}</p>
                            </div>
                            {!parent.is_active && <span className="ml-2 px-2 py-0.5 bg-red-100 text-red-600 text-xs rounded-full">Inactive</span>}
                         </div>
@@ -257,7 +272,7 @@ export default function CategoriesManagement() {
                                    <CornerDownRight className="w-4 h-4 text-gray-300" />
                                    <div>
                                       <p className="text-sm font-medium text-gray-700">{child.name}</p>
-                                      <p className="text-xs text-gray-400">{child.slug}</p>
+                                      <p className="text-xs text-gray-400">/{categorySlug(child.slug)}</p>
                                    </div>
                                    {!child.is_active && <span className="px-2 py-0.5 bg-red-100 text-red-600 text-xs rounded-full">Inactive</span>}
                                 </div>
@@ -326,6 +341,9 @@ export default function CategoriesManagement() {
                 placeholder="e.g., Electronics"
                 required
               />
+              <p className="mt-2 break-all text-sm text-slate-600">Store URL: /{slug || '…'}</p>
+              {selectedCategory && categorySlug(selectedCategory.slug) !== slug &&
+                <p className="text-sm text-amber-800">Renaming changes the URL. Existing links may stop working.</p>}
             </div>
             
             <div>

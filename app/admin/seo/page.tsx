@@ -73,6 +73,7 @@ import {
   isMissingColumnError,
   mapProduct,
   mapCategory,
+  effectiveTitleOf,
   effectiveDescOf,
   auditOf,
   keyOf,
@@ -135,7 +136,7 @@ export default function AdminSeoPage() {
       let catMap: Record<string, string> = {};
       const catRes = await supabase
         .from('categories')
-        .select('id,name,slug,image_url,is_active,sort_order,seo_title,seo_description,seo_keywords')
+        .select('id,name,slug,parent_id,image_url,is_active,sort_order,seo_title,seo_description,seo_keywords')
         .order('sort_order', { ascending: true })
         .limit(2000);
 
@@ -143,7 +144,7 @@ export default function AdminSeoPage() {
         if (isMissingColumnError(catRes.error)) {
           const retry = await supabase
             .from('categories')
-            .select('id,name,slug,image_url,is_active,sort_order')
+            .select('id,name,slug,parent_id,image_url,is_active,sort_order')
             .order('sort_order', { ascending: true })
             .limit(2000);
           if (retry.error) throw retry.error;
@@ -162,7 +163,7 @@ export default function AdminSeoPage() {
         setCategoriesSetup(false);
         const rows = catRes.data || [];
         catMap = Object.fromEntries(rows.map((c: any) => [c.id, c.name]));
-        setCategoryItems(rows.map(mapCategory));
+        setCategoryItems(rows.map((c: any) => ({ ...mapCategory(c), parentName: catMap[c.parent_id] })));
       }
 
       // 2) Products — full scan in chunks so stats, filters and bulk tools
@@ -174,7 +175,7 @@ export default function AdminSeoPage() {
         const r = await supabase
           .from('products')
           .select(
-            'id,name,slug,sku,images,description,is_active,seo_title,seo_description,seo_keywords,price,base_price,tags,category_id,updated_at'
+            'id,name,slug,sku,color_name,images,description,is_active,seo_title,seo_description,seo_keywords,price,base_price,tags,category_id,updated_at'
           )
           .order('updated_at', { ascending: false })
           .range(from, from + SCAN_CHUNK - 1);
@@ -222,6 +223,24 @@ export default function AdminSeoPage() {
 
   const items = tab === 'products' ? productItems : categoryItems;
 
+  const duplicates = useMemo(() => {
+    const seen = new Map<string, string>();
+    const result = new Set<string>();
+    for (const item of items) {
+      for (const value of [effectiveTitleOf(item), effectiveDescOf(item)]) {
+        const key = value.trim().toLowerCase();
+        if (!key) continue;
+        const other = seen.get(key);
+        if (other && other !== item.id) {
+          result.add(item.id);
+          result.add(other);
+        }
+        seen.set(key, item.id);
+      }
+    }
+    return result;
+  }, [items]);
+
   const audits = useMemo(() => {
     const m = new Map<string, SeoAudit>();
     for (const it of items) m.set(it.id, auditOf(it));
@@ -260,6 +279,7 @@ export default function AdminSeoPage() {
         const hay = `${it.name} ${it.slug || ''} ${it.sub || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
+      if (statusFilter === 'duplicate') return duplicates.has(it.id);
       if (statusFilter === 'all') return true;
       if (statusFilter === 'missing') {
         return !(it.seoTitle || '').trim() && !(it.seoDescription || '').trim();
@@ -270,7 +290,7 @@ export default function AdminSeoPage() {
     if (sortMode === 'worst') return [...list].sort((a, b) => score(a) - score(b));
     if (sortMode === 'best') return [...list].sort((a, b) => score(b) - score(a));
     return [...list].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-  }, [items, search, statusFilter, sortMode, audits]);
+  }, [items, search, statusFilter, sortMode, audits, duplicates]);
 
   useEffect(() => {
     setPage(0);
@@ -460,8 +480,9 @@ export default function AdminSeoPage() {
 
   const robotsText = `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\nDisallow: /seller/\nDisallow: /dashboard/\nDisallow: /cart\nDisallow: /wishlist\nDisallow: /track-order\nDisallow: /login\nDisallow: /register\n\nSitemap: ${origin || 'https://your-domain.com'}/sitemap.xml`;
 
-  const effectiveTitle = (seoTitle.trim() || editing?.name || '').slice(0, 70);
-  const effectiveDesc = seoDescription.trim() || (editing ? effectiveDescOf(editing) : '');
+  const preview = editing && { ...editing, seoTitle, seoDescription };
+  const effectiveTitle = preview ? effectiveTitleOf(preview) : '';
+  const effectiveDesc = preview ? effectiveDescOf(preview) : '';
   const previewCrumbs =
     editing?.kind === 'category' ? editing.slug || 'category' : `products › ${editing?.slug || 'product'}`;
 
@@ -594,6 +615,7 @@ export default function AdminSeoPage() {
                     <SelectItem value="good">Good (80+)</SelectItem>
                     <SelectItem value="needs">Needs work (50–79)</SelectItem>
                     <SelectItem value="poor">Poor (&lt;50)</SelectItem>
+                    <SelectItem value="duplicate">Duplicates ({duplicates.size})</SelectItem>
                     <SelectItem value="missing">No custom SEO</SelectItem>
                   </SelectContent>
                 </Select>
@@ -708,6 +730,7 @@ export default function AdminSeoPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <div className="font-medium text-gray-900 truncate">{it.name}</div>
+                            {duplicates.has(it.id) && <Badge variant="secondary">Duplicate search text</Badge>}
                             {(it.seoTitle || '').trim() || (it.seoDescription || '').trim() ? (
                               <Badge className="bg-green-50 text-green-700 border border-green-200">Custom SEO</Badge>
                             ) : (
@@ -840,8 +863,7 @@ export default function AdminSeoPage() {
                 SEO for “{editing?.name || (editing?.kind === 'category' ? 'Category' : 'Product')}”
               </DialogTitle>
               <DialogDescription>
-                This text is shown in Google when people find this page. Leave a field empty to use the automatic text
-                instead.
+                Preview the page metadata below. Automatic text can replace incomplete titles and descriptions or add a missing variant. Search engines may show different text.
               </DialogDescription>
             </DialogHeader>
 

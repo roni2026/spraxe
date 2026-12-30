@@ -12,9 +12,9 @@ export const revalidate = 300;
 export const maxDuration = 60;
 
 export const metadata: Metadata = {
-  title: 'Spraxe — Shop Online in Bangladesh',
+  title: { absolute: 'Spraxe Bangladesh | Gadgets, Watches, Fashion & Home Appliances' },
   description:
-    'Shop quality products at great prices with fast delivery across Bangladesh.',
+    'Shop power banks, earbuds, smartwatches, computer accessories, fashion and home appliances. Compare prices and availability at Spraxe Bangladesh.',
   alternates: { canonical: '/' },
 };
 

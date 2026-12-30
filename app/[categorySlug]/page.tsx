@@ -1,3 +1,5 @@
+import { categoryCopy, listingMeta } from '@/lib/seo/listings';
+import { jsonLdText } from '@/lib/seo/json-ld';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
@@ -23,13 +25,13 @@ type CategorySeo = {
 // Admin-managed SEO overrides from /admin/seo. Kept as a separate tiny query
 // (instead of changing the shared category list) so listing pages keep working
 // even before the optional seo_* columns are added to the database.
-async function fetchCategorySeoUncached(slug: string): Promise<CategorySeo | null> {
+async function fetchCategorySeoUncached(id: string): Promise<CategorySeo | null> {
   try {
     const supabase = createServerSupabasePublicRead();
     const { data, error } = await supabase
       .from('categories')
       .select('seo_title,seo_description,seo_keywords')
-      .eq('slug', slug)
+      .eq('id', id)
       .maybeSingle();
     if (error) return null;
     return (data as CategorySeo | null) ?? null;
@@ -53,36 +55,33 @@ function safeCsvList(v: string | undefined): string[] {
   if (!v) return [];
   return v
     .split(',')
-    .map((x) => decodeURIComponent(x).trim())
+    .map((x) => x.trim())
     .filter(Boolean);
 }
 
-export async function generateMetadata({ params }: { params: { categorySlug: string } }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: { categorySlug: string }; searchParams: SearchParams }): Promise<Metadata> {
   const site = getSiteUrl();
   try {
     // Reuse the cached category list instead of a dedicated per-request query.
-    const [categories, seo] = await Promise.all([
-      getListingCategories(),
-      fetchCategorySeo(params.categorySlug).catch(() => null),
-    ]);
+    const categories = await getListingCategories();
     const data = categories.find((c) => c.slug === params.categorySlug);
+    if (!data) return { title: 'Category not found', robots: { index: false } };
+    const seo = await fetchCategorySeo(data.id).catch(() => null);
 
-    // Admin-managed SEO overrides (from /admin/seo) win over the auto-generated text.
-    const title =
-      (seo?.seo_title || '').trim() || (data?.name ? String(data.name) : 'Products');
-    const canonical = `/${encodeURIComponent(data?.slug || params.categorySlug)}`;
-    const image = (data as any)?.image_url || `${site}/og.png`;
-    const autoDescription = data?.name
-      ? `Browse ${data.name} on Spraxe Bangladesh. Fast delivery, warranty support, and secure checkout.`
-      : 'Browse products on Spraxe Bangladesh. Fast delivery and warranty support.';
-    const description = (seo?.seo_description || '').trim() || autoDescription;
+    const parent = categories.find(c => c.id === data.parent_id);
+    const { canonical, suffix, robots } = listingMeta('/' + encodeURIComponent(data.slug), searchParams);
+    const copy = categoryCopy(data.name, parent?.name, seo?.seo_title, seo?.seo_description);
+    const title = copy.title + suffix;
+    const description = copy.description;
+    const image = data.image_url || `${site}/og.png`;
     const keywords = (seo?.seo_keywords || '')
       .split(',')
       .map((k) => k.trim())
       .filter(Boolean);
 
     return {
-      title,
+      title: { absolute: title },
+      robots,
       description,
       keywords: keywords.length ? keywords : undefined,
       alternates: { canonical },
@@ -149,13 +148,12 @@ export default async function CategoryProductsPage({
     : 12;
   const page = safeInt(typeof searchParams.page === 'string' ? searchParams.page : undefined, 1);
 
+  // Keep Next's notFound signal outside the fallback handler.
+  const categories = await getListingCategories();
+  const currentCategory = categories.find((c) => c.slug === params.categorySlug);
+  if (!currentCategory) return notFound();
+
   try {
-    // Cached: categories are invariant across requests.
-    const categories = await getListingCategories();
-
-    const currentCategory = categories.find((c) => c.slug === params.categorySlug);
-    if (!currentCategory) return notFound();
-
     const site = getSiteUrl();
     const chain = buildCategoryChain(categories, currentCategory);
     const breadcrumbLd = {
@@ -215,12 +213,12 @@ export default async function CategoryProductsPage({
         <script
           type="application/ld+json"
           // eslint-disable-next-line react/no-danger
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdText(breadcrumbLd) }}
         />
         <script
           type="application/ld+json"
           // eslint-disable-next-line react/no-danger
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdText(collectionLd) }}
         />
         <Suspense fallback={null}>
           <ProductsPageClient

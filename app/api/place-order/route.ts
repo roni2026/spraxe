@@ -64,9 +64,6 @@ function rateLimit(ip: string, limit = 20, windowMs = 10 * 60 * 1000) {
   return { ok: true as const };
 }
 
-function uniq<T>(arr: T[]) {
-  return Array.from(new Set(arr));
-}
 
 function safeInt(v: any, fallback = 0) {
   const n = Number(v);
@@ -102,11 +99,19 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = (await req.json()) as Payload;
+    const body = (await req.json().catch(() => null)) as Payload;
 
-    const items = Array.isArray(body.items) ? body.items : [];
+    const items = Array.isArray(body?.items) ? body.items : [];
     if (!items.length) {
       return NextResponse.json({ ok: false, message: 'Cart is empty.' }, { status: 400 });
+    }
+
+    const quantities = new Map<string, number>();
+    for (const item of items) {
+      if (typeof item?.product_id !== 'string' || !item.product_id || !Number.isSafeInteger(item.quantity) || item.quantity < 1) {
+        return NextResponse.json({ ok: false, message: 'Invalid item or quantity.' }, { status: 400 });
+      }
+      quantities.set(item.product_id, (quantities.get(item.product_id) || 0) + item.quantity);
     }
 
     // Payment validation
@@ -124,6 +129,7 @@ export async function POST(req: Request) {
     if (bearer) {
       const { data } = await supabaseAdmin.auth.getUser(bearer);
       userId = data?.user?.id ?? null;
+      if (!userId) return NextResponse.json({ ok: false, message: 'Please sign in again.' }, { status: 401 });
     }
 
     // Contact + address
@@ -183,17 +189,16 @@ export async function POST(req: Request) {
     }
 
     // Products server-side
-    const productIds = uniq(items.map((x) => String(x.product_id || '')).filter(Boolean));
-    if (!productIds.length) {
-      return NextResponse.json({ ok: false, message: 'Invalid cart items.' }, { status: 400 });
-    }
+    const productIds = Array.from(quantities.keys());
 
     const { data: products, error: prodErr } = await supabaseAdmin
       .from('products')
       .select('id, name, sku, price, stock_quantity, color_name')
+      .eq('is_active', true)
+      .eq('approval_status', 'approved')
       .in('id', productIds);
 
-    if (prodErr || !products?.length) {
+    if (prodErr) {
       return NextResponse.json({ ok: false, message: 'Could not load products for checkout.' }, { status: 500 });
     }
 
@@ -215,7 +220,7 @@ export async function POST(req: Request) {
       }
 
       const stock = safeInt(p.stock_quantity, 0);
-      if (stock > 0 && qty > stock) {
+      if (stock < 1 || quantities.get(pid)! > stock) {
         return NextResponse.json(
           { ok: false, message: `Insufficient stock for ${String(p.name || 'a product')}.` },
           { status: 400 }
@@ -223,6 +228,7 @@ export async function POST(req: Request) {
       }
 
       const unit = safeNum(p.price, 0);
+      if (unit <= 0) return NextResponse.json({ ok: false, message: 'Item price unavailable.' }, { status: 400 });
       const line = unit * qty;
 
       subtotal += line;

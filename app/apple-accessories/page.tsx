@@ -1,3 +1,4 @@
+import { jsonLdText } from '@/lib/seo/json-ld';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Script from 'next/script';
@@ -60,7 +61,7 @@ export default function AppleAccessoriesPage() {
           id="ld-faq-apple-accessories"
           type="application/ld+json"
           // eslint-disable-next-line react/no-danger
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdText(faqJsonLd) }}
         />
 
         <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900">Apple Accessories in Bangladesh</h1>

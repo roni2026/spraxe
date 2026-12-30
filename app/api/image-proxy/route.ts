@@ -3,22 +3,9 @@ import { NextRequest, NextResponse } from 'next/server';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function isPrivateHost(hostname: string): boolean {
-  const h = hostname.toLowerCase();
-  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true;
-  if (h === '0.0.0.0' || h === '127.0.0.1' || h === '::1') return true;
-  const ipv4 = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(h);
-  if (ipv4) {
-    const parts = h.split('.').map((n) => Number(n));
-    if (parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
-    const [a, b] = parts;
-    if (a === 10) return true;
-    if (a === 127) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-  }
-  return false;
-}
+const maxBytes = 8 * 1024 * 1024;
+const allowedHosts = new Set(['images.pexels.com', 'res.cloudinary.com', 'kybgrsqqvejbvjediowo.supabase.co']);
+if (process.env.NEXT_PUBLIC_SUPABASE_URL) allowedHosts.add(new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname);
 
 export async function GET(req: NextRequest) {
   const raw = req.nextUrl.searchParams.get('url');
@@ -33,12 +20,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid url' }, { status: 400 });
   }
 
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') {
-    return NextResponse.json({ error: 'Unsupported protocol' }, { status: 400 });
-  }
-
-  if (isPrivateHost(u.hostname)) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  if (u.protocol !== 'https:' || u.username || u.password || u.port || !allowedHosts.has(u.hostname)) {
+    return NextResponse.json({ error: 'Unsupported image source' }, { status: 403 });
   }
 
   // Abort slow upstreams so the client-side fallback fires quickly instead of
@@ -54,6 +37,7 @@ export async function GET(req: NextRequest) {
         'Accept-Language': 'en-US,en;q=0.9',
         'Referer': u.origin + '/',
       },
+      redirect: 'error',
       cache: 'no-store',
       signal: controller.signal,
     });
@@ -62,13 +46,24 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const contentType = upstream.headers.get('content-type') || 'image/jpeg';
-    const bodyBuffer = await upstream.arrayBuffer();
-
-    // Reject non-image responses (hotlink blockers often return HTML pages).
-    if (!contentType.toLowerCase().startsWith('image/')) {
-      return NextResponse.json({ error: 'Not an image' }, { status: 404 });
+    const contentType = upstream.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+    if (!contentType || !/^image\/(png|jpeg|gif|webp|avif)$/.test(contentType) || !upstream.body) {
+      return NextResponse.json({ error: 'Not an image' }, { status: 415 });
     }
+    const reader = upstream.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        return NextResponse.json({ error: 'Image too large' }, { status: 413 });
+      }
+      chunks.push(value);
+    }
+    const bodyBuffer = Buffer.concat(chunks);
 
     // Reject the tiny 1x1 tracking/placeholder GIF that hosts like Google
     // gstatic return once a cached-thumbnail token has expired. Treating it as

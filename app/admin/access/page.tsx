@@ -16,6 +16,9 @@ export default function StaffAccess() {
   const [busy, setBusy] = useState(true);
   const [message, setMessage] = useState('');
   const [ready, setReady] = useState(false);
+  const [filter, setFilter] = useState('');
+  const visible = rows.filter(row => row.email.includes(filter.trim().toLowerCase()) ||
+    row.permissions.some(key => features[key as keyof typeof features]?.toLowerCase().includes(filter.trim().toLowerCase())));
   const address = email.trim().toLowerCase();
   const existing = rows.find(row => row.email === address);
   const protectedAccount = ['roni@spraxe.com', 'yeamin@spraxe.com'].includes(address);
@@ -74,9 +77,11 @@ export default function StaffAccess() {
       </div>
       <p role="status" className="text-sm">{busy ? 'Updating…' : message}</p>
     </form>
-    <h2 className="text-xl font-semibold">Current staff</h2>
+    <h2 className="text-xl font-semibold">Current staff ({rows.length})</h2>
+    {!!rows.length && <Input type="search" aria-label="Find staff" placeholder="Search by email or feature" value={filter} onChange={e => setFilter(e.target.value)} />}
+    {!!rows.length && !visible.length && <p>No matching staff.</p>}
     {ready && !rows.length && <p>No staff permissions granted yet.</p>}
-    {rows.map(row => <button type="button" key={row.email} disabled={busy} className="block w-full rounded-xl border p-4 text-left hover:border-blue-500" onClick={() => { edit(row.email); window.scrollTo(0, 0); }}>
+    {visible.map(row => <button type="button" key={row.email} disabled={busy} className="block w-full rounded-xl border p-4 text-left hover:border-blue-500" onClick={() => { edit(row.email); window.scrollTo(0, 0); }}>
       <strong>{row.email}</strong> · Edit
       <span className="mt-1 block text-sm text-slate-600">{row.permissions.map(k => features[k as keyof typeof features]).join(', ')}</span>
     </button>)}

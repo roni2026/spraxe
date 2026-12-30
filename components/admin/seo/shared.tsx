@@ -4,6 +4,9 @@
 // types, mappers, small display components. The scoring logic itself
 // lives in @/lib/seo/audit.
 
+import { categoryCopy } from '@/lib/seo/listings';
+import { productCopy } from '@/lib/seo/product';
+import { categorySlug } from '@/lib/seo/categories';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Progress } from '@/components/ui/progress';
 import { Card, CardContent } from '@/components/ui/card';
@@ -17,6 +20,8 @@ export type SeoItem = {
   kind: 'product' | 'category';
   name: string;
   slug: string | null;
+  parentName?: string;
+  color?: string | null;
   sub: string | null; // SKU for products
   image: string | null;
   sourceDesc: string | null; // raw product description used for auto-fill
@@ -31,7 +36,7 @@ export type SeoItem = {
   publicPath: string;
 };
 
-export type StatusFilter = 'all' | 'good' | 'needs' | 'poor' | 'missing';
+export type StatusFilter = 'all' | 'good' | 'needs' | 'poor' | 'missing' | 'duplicate';
 export type SortMode = 'worst' | 'best' | 'recent';
 
 /* ================= CONSTANTS ================= */
@@ -83,6 +88,7 @@ export function mapProduct(p: any, catMap: Record<string, string>): SeoItem {
     kind: 'product',
     name: p.name || 'Untitled product',
     slug: p.slug || null,
+    color: p.color_name,
     sub: p.sku || null,
     image: firstImage(p.images),
     sourceDesc: p.description || null,
@@ -103,7 +109,7 @@ export function mapCategory(c: any): SeoItem {
     id: c.id,
     kind: 'category',
     name: c.name || 'Untitled category',
-    slug: c.slug || null,
+    slug: c.slug ? categorySlug(c.slug) : null,
     sub: null,
     image: c.image_url || null,
     sourceDesc: null,
@@ -115,23 +121,22 @@ export function mapCategory(c: any): SeoItem {
     seoDescription: c.seo_description || null,
     seoKeywords: c.seo_keywords || null,
     updatedAt: null,
-    publicPath: `/${c.slug || ''}`,
+    publicPath: `/${categorySlug(c.slug || '')}`,
   };
 }
 
-/** Exactly what Google will show as the title (custom override or automatic). */
-export function effectiveTitleOf(item: SeoItem): string {
-  return (item.seoTitle || '').trim() || item.name;
+function preview(item: SeoItem) {
+  return productCopy({ name: item.name, color_name: item.color, description: item.sourceDesc,
+    price: item.price, seo_title: item.seoTitle, seo_description: item.seoDescription });
 }
 
-/** Exactly what Google will show as the description (custom override or automatic). */
+export function effectiveTitleOf(item: SeoItem): string {
+  return item.kind === 'product' ? preview(item).title : categoryCopy(item.name, item.parentName, item.seoTitle).title;
+}
+
 export function effectiveDescOf(item: SeoItem): string {
-  const custom = (item.seoDescription || '').trim();
-  if (custom) return custom;
-  if (item.kind === 'product') {
-    return stripHtml(String(item.sourceDesc || '')).slice(0, DESC_MAX) || `Buy ${item.name} at Spraxe Bangladesh.`;
-  }
-  return `Browse ${item.name} on Spraxe Bangladesh. Fast delivery, warranty support, and secure checkout.`;
+  return item.kind === 'product' ? preview(item).description :
+    categoryCopy(item.name, item.parentName, item.seoTitle, item.seoDescription).description;
 }
 
 export function auditOf(item: SeoItem): SeoAudit {

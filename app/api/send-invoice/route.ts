@@ -1,16 +1,29 @@
 // app/api/send-invoice/route.ts
+import { supabaseAdmin } from '@/lib/supabase/admin';
+import { requireFeature } from '@/lib/auth/require-feature';
 import { NextResponse } from 'next/server';
 import { getInvoiceData, generateEmailInvoiceHTML } from '@/lib/invoice/invoice-generator';
 
 export async function POST(req: Request) {
   try {
-    const { orderId, email } = await req.json();
-
-    if (!orderId || !email) {
-      return NextResponse.json({ error: 'Missing orderId or email' }, { status: 400 });
+    const token = req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
+    if (!token) return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
+    const { data: { user } } = await supabaseAdmin.auth.getUser(token);
+    if (!user) return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
+    const { orderId } = await req.json();
+    if (typeof orderId !== 'string') return NextResponse.json({ error: 'Missing order' }, { status: 400 });
+    const { data: order } = await supabaseAdmin.from('orders').select('user_id').eq('id', orderId).maybeSingle();
+    const own = order?.user_id === user.id;
+    if (!own) {
+      const denied = await requireFeature(req, 'orders');
+      if (denied) return denied;
     }
-
-    console.log(`Sending API invoice for ${orderId} to ${email}...`);
+    if (!order?.user_id) return NextResponse.json({ error: 'No account for order' }, { status: 404 });
+    const account = own ? user : (await supabaseAdmin.auth.admin.getUserById(order.user_id)).data.user;
+    const email = account?.email;
+    if (!email || !account.email_confirmed_at) {
+      return NextResponse.json({ error: 'Verified email required' }, { status: 400 });
+    }
 
     // 1. Fetch Invoice Data
     const invoiceData = await getInvoiceData(orderId);
@@ -69,6 +82,6 @@ export async function POST(req: Request) {
 
   } catch (error: any) {
     console.error('Email Failed:', error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Invoice delivery failed' }, { status: 500 });
   }
 }

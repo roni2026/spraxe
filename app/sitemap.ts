@@ -1,12 +1,12 @@
+import { createServerSupabase, getSiteUrl } from '@/lib/supabase/server';
+import { getListingCategories } from '@/lib/listing-data.server';
 import type { MetadataRoute } from 'next';
-import { createServerSupabase } from '@/lib/supabase/server';
 import { isBuildTime } from '@/lib/isBuildTime';
 
 export const dynamic = 'force-dynamic';
 
 // Canonical site URL (DO NOT rely on deployment hostname)
-const SITE_URL =
-  process.env.SITE_URL?.replace(/\/$/, '') || 'https://spraxe.com';
+const SITE_URL = getSiteUrl();
 
 // Pages we want search engines to index
 const INDEXABLE_PATHS: Array<{
@@ -33,11 +33,9 @@ const INDEXABLE_PATHS: Array<{
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
 
   const urls: MetadataRoute.Sitemap = INDEXABLE_PATHS.map((p) => ({
     url: `${SITE_URL}${p.path}`,
-    lastModified: now,
     changeFrequency: p.changeFrequency,
     priority: p.priority,
   }));
@@ -52,40 +50,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return urls;
   }
 
-  // Categories (/{categorySlug})
-  try {
-    let cats: any[] | null = null;
-
-    const r = await supabase
-      .from('categories')
-      .select('slug,updated_at')
-      .eq('is_active', true)
-      .not('slug', 'is', null)
-      .limit(2000);
-
-    if (!r.error) cats = r.data;
-
-    if (!cats) {
-      const r2 = await supabase
-        .from('categories')
-        .select('slug')
-        .eq('is_active', true)
-        .not('slug', 'is', null)
-        .limit(2000);
-      cats = r2.data || null;
-    }
-
-    for (const row of cats || []) {
-      if (!row?.slug) continue;
-      urls.push({
-        url: `${SITE_URL}/${row.slug}`,
-        lastModified: row.updated_at ? new Date(row.updated_at) : now,
-        changeFrequency: 'weekly',
-        priority: 0.6,
-      });
-    }
-  } catch {
-    // ignore
+  const categories = await getListingCategories();
+  for (const row of categories) {
+    if (row.slug) urls.push({
+      url: `${SITE_URL}/${encodeURIComponent(row.slug)}`,
+      changeFrequency: 'weekly',
+      priority: 0.6,
+    });
   }
 
   // Products (/products/{slug})
@@ -99,7 +70,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         .select('slug,updated_at')
         .eq('is_active', true)
         .eq('approval_status', 'approved')
-        .range(from, from + pageSize - 1);
+        .order('slug').range(from, from + pageSize - 1);
 
       let data = r.data;
       let error = r.error;
@@ -110,7 +81,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           .select('slug')
           .eq('is_active', true)
           .eq('approval_status', 'approved')
-          .range(from, from + pageSize - 1);
+          .order('slug').range(from, from + pageSize - 1);
         data = r2.data;
         error = r2.error;
       }
@@ -121,7 +92,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         if (!row?.slug) continue;
         urls.push({
           url: `${SITE_URL}/products/${row.slug}`,
-          lastModified: row.updated_at ? new Date(row.updated_at) : now,
+          lastModified: row.updated_at ? new Date(row.updated_at) : undefined,
           changeFrequency: 'weekly',
           priority: 0.8,
         });
@@ -151,7 +122,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           ? new Date(row.updated_at)
           : row.published_at
           ? new Date(row.published_at)
-          : now,
+          : undefined,
         changeFrequency: 'monthly',
         priority: 0.5,
       });

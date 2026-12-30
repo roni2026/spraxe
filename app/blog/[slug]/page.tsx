@@ -1,3 +1,4 @@
+import { jsonLdText } from '@/lib/seo/json-ld';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
@@ -126,7 +127,7 @@ export default async function BlogPostPage({ params }: { params: Params }) {
       <script
         type="application/ld+json"
         // eslint-disable-next-line react/no-danger
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(articleLd) }}
       />
       <Header />
 

@@ -1,5 +1,7 @@
 'use client';
 
+import { SafeRichText } from '@/components/ui/safe-rich-text';
+import { categorySlug } from '@/lib/seo/categories';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -337,7 +339,7 @@ function ProductCard({
   return (
     <Card className="hover:shadow-md transition group">
       <CardContent className="p-0">
-        <Link href={`/products/${p.slug}`} prefetch className="block aspect-square bg-gray-100 rounded-t-xl overflow-hidden relative" aria-label={`View ${p.name}`}>
+        <Link href={`/products/${p.slug}`} prefetch={false} className="block aspect-square bg-gray-100 rounded-t-xl overflow-hidden relative" aria-label={`View ${p.name}`}>
           {pct > 0 && (
             <div className="absolute top-2 left-2 bg-green-600 text-white text-[10px] px-2 py-0.5 rounded font-bold uppercase z-10">
               {pct}% OFF
@@ -385,7 +387,7 @@ function ProductCard({
         </Link>
 
         <div className="p-3">
-          <Link href={`/products/${p.slug}`} prefetch>
+          <Link href={`/products/${p.slug}`} prefetch={false}>
             <div className="text-sm font-semibold text-gray-900 line-clamp-2 hover:text-blue-900 transition min-h-[2.5rem]">
               {p.name}
             </div>
@@ -406,7 +408,7 @@ function ProductCard({
               <ShoppingCart className="mr-1 h-3 w-3" />
               {addingId === p.id ? '...' : 'Add'}
             </Button>
-            <Link href={`/products/${p.slug}`} prefetch className="flex-shrink-0">
+            <Link href={`/products/${p.slug}`} prefetch={false} className="flex-shrink-0">
               <Button variant="outline" size="sm" className="h-8 text-xs bg-white">
                 View
               </Button>
@@ -1065,22 +1067,6 @@ export default function ProductDetailClient({
     setActiveImage(0);
   }, [(product as any)?.id]);
 
-  // Preload every gallery image so thumbnail switches are cache hits.
-  // Warm immediately, then again on idle for any remaining network work.
-  useEffect(() => {
-    if (!imgs.length) return;
-    preloadImages(imgs, 828);
-    const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void) => number);
-    const id = ric ? ric(() => preloadImages(imgs, 828)) : window.setTimeout(() => preloadImages(imgs, 828), 120);
-    return () => {
-      if (ric && typeof (window as any).cancelIdleCallback === 'function') {
-        (window as any).cancelIdleCallback(id);
-      } else {
-        window.clearTimeout(id as number);
-      }
-    };
-  }, [imgs]);
-
   const price = Number((product as any)?.price ?? (product as any)?.base_price ?? 0);
   const retail = Number((product as any)?.retail_price ?? 0);
   const pct = percentOff(retail, price);
@@ -1592,7 +1578,7 @@ export default function ProductDetailClient({
           <TabsContent value="details" className="pt-4">
             {descriptionRaw ? (
               descriptionIsHtml ? (
-                <div
+                <SafeRichText content={descriptionRaw}
                   className={[
                     'text-sm text-gray-800 leading-7',
                     '[&_p]:my-2',
@@ -1610,8 +1596,6 @@ export default function ProductDetailClient({
                     '[&_td]:border [&_td]:border-gray-200 [&_td]:p-2',
                     '[&_a]:text-blue-700 [&_a]:underline',
                   ].join(' ')}
-                  // NOTE: only use this if description is trusted (admin-written)
-                  dangerouslySetInnerHTML={{ __html: descriptionRaw }}
                 />
               ) : (
                 <div className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">{descriptionRaw}</div>
@@ -1744,7 +1728,7 @@ export default function ProductDetailClient({
             {categoryChain.map((cat) => (
               <span key={cat.id} className="inline-flex items-center gap-1.5 shrink-0">
                 <ChevronRight className="w-3.5 h-3.5 text-gray-400 shrink-0 self-center" aria-hidden />
-                <Link href={`/${cat.slug}`} className="inline-flex items-center leading-none hover:text-blue-900 font-medium">
+                <Link href={`/${categorySlug(cat.slug)}`} className="inline-flex items-center leading-none hover:text-blue-900 font-medium">
                   {cat.name}
                 </Link>
               </span>
@@ -1778,26 +1762,17 @@ export default function ProductDetailClient({
                     }}
                   >
                   {imgs.length > 0 ? (
-                    // Stack every gallery image and toggle via opacity. Combined with
-                    // preloadImages(), this makes thumbnail switches feel instant —
-                    // no remount, no blank frame, no re-decode of a new <img>.
-                    imgs.map((img, idx) => (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <SafeImage
-                        key={img + idx}
-                        src={img}
-                        alt={product.name}
-                        fill
-                        sizes="(max-width: 1024px) 100vw, 50vw"
-                        loading={idx === 0 ? 'eager' : 'eager'}
-                        fetchPriority={idx === activeImage ? 'high' : 'low'}
-                        decoding="async"
-                        className={`object-contain transition-[opacity,transform] duration-150 ease-out cursor-zoom-in ${
-                          idx === activeImage ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                        } ${zoomed && idx === activeImage ? 'scale-150' : 'scale-100'}`}
-                        style={{ transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%` }}
-                      />
-                    ))
+                    <SafeImage
+                      key={imgs[activeImage] || imgs[0]}
+                      src={imgs[activeImage] || imgs[0]}
+                      alt={product.name}
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 50vw"
+                      priority
+                      decoding="async"
+                      className={`object-contain transition-transform cursor-zoom-in ${zoomed ? 'scale-150' : 'scale-100'}`}
+                      style={{ transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%` }}
+                    />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
                       <Package className="w-16 h-16 text-gray-300" />

@@ -1,3 +1,4 @@
+import { jsonLdText } from '@/lib/seo/json-ld';
 import type { Metadata } from 'next';
 import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
@@ -55,7 +56,7 @@ export default function FAQPage() {
       <script
         type="application/ld+json"
         // eslint-disable-next-line react/no-danger
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdText(faqLd) }}
       />
       {/* Header */}
       <Header />

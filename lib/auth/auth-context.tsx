@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase/client';
 import { Profile } from '@/lib/supabase/types';
 
 interface AuthContextType {
+  accessUnavailable: boolean;
   permissions: string[] | null;
   user: User | null;
   profile: Profile | null;
@@ -15,6 +16,7 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType>({
+  accessUnavailable: false,
   permissions: null,
   user: null,
   profile: null,
@@ -28,7 +30,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [access, setAccess] = useState<{ id: string; keys: string[] } | null>(null);
+  const [access, setAccess] = useState<{ id: string; keys: string[]; unavailable: boolean } | null>(null);
   const permissions = access && access.id === user?.id ? access.keys : null;
 
   useEffect(() => {
@@ -41,7 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const request = ++version;
       const { data, error } = await supabase.rpc('my_admin_features');
       if (active && request === version) {
-        setAccess({ id, keys: !error && Array.isArray(data) ? data : [] });
+        setAccess({ id, unavailable: !!error, keys: !error && Array.isArray(data) ? data : [] });
       }
     }
     refresh();
@@ -128,7 +130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, permissions, profile, loading, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ user, accessUnavailable: !!access?.unavailable, permissions, profile, loading, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

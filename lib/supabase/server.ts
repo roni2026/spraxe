@@ -7,16 +7,14 @@ import { createClient } from '@supabase/supabase-js';
 type SupabaseEnv = {
   url: string;
   anonKey: string;
-  serviceRoleKey?: string;
 };
 
 function getSupabaseEnv(): SupabaseEnv | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!url || !anonKey) return null;
-  return { url, anonKey, serviceRoleKey: serviceRoleKey || undefined };
+  return { url, anonKey };
 }
 
 function missingEnvClient(label: string) {
@@ -61,35 +59,8 @@ export function createServerSupabase() {
   });
 }
 
-/**
- * Server-only Supabase client for PUBLIC content reads.
- *
- * Why:
- * - Public pages (like /blog) run without an authenticated user session.
- * - If your `blogs` table has RLS enabled without a public read policy,
- *   anon reads will return empty.
- *
- * Recommended:
- * - Add an RLS policy that allows `select` where `is_published = true`.
- *
- * Fallback:
- * - If you set `SUPABASE_SERVICE_ROLE_KEY` on the server, this will use it
- *   ONLY for public content queries.
- */
-export function createServerSupabasePublicRead() {
-  const env = getSupabaseEnv();
-  if (!env) return missingEnvClient('createServerSupabasePublicRead');
-
-  const key = env.serviceRoleKey || env.anonKey;
-
-  return createClient(env.url, key, {
-    global: { fetch: fetchWithTimeout as any },
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  });
-}
+// Public responses can be cached across visitors. Always apply anonymous RLS.
+export const createServerSupabasePublicRead = createServerSupabase;
 
 export function getSiteUrl(): string {
   const normalize = (value: string) => {
@@ -101,21 +72,5 @@ export function getSiteUrl(): string {
     return `https://${v}`;
   };
 
-  // Prefer explicit configuration
-  const explicit =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.SITE_URL ||
-    process.env.RENDER_EXTERNAL_URL;
-
-  if (explicit) return normalize(explicit);
-
-  // Common platform-provided hostnames
-  const vercel = process.env.VERCEL_URL;
-  if (vercel) return normalize(`https://${vercel}`);
-
-  const renderHost = process.env.RENDER_EXTERNAL_HOSTNAME;
-  if (renderHost) return normalize(`https://${renderHost}`);
-
-  // Local/dev fallback
-  return 'http://localhost:3000';
+  return normalize(process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || 'https://spraxe.com');
 }

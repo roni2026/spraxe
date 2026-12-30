@@ -7,6 +7,7 @@
 // invariant category + filter-option lookups) are served from the Next data
 // cache instead of hitting the database every time.
 
+import { categorySlug } from '@/lib/seo/categories';
 import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { createServerSupabase } from '@/lib/supabase/server';
@@ -50,9 +51,9 @@ export const getListingCategories = unstable_cache(
       .select('id,name,slug,parent_id,image_url,sort_order,is_active')
       .eq('is_active', true)
       .order('sort_order', { ascending: true });
-    return (data || []) as any[];
+    return (data || []).map((c: any) => ({ ...c, slug: categorySlug(c.slug) }));
   },
-  ['listing-categories-v1'],
+  ['listing-categories-v2'],
   { revalidate: 300, tags: ['categories'] }
 );
 

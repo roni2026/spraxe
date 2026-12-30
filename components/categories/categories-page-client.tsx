@@ -1,5 +1,6 @@
 'use client';
 
+import { categorySlug } from '@/lib/seo/categories';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Header } from '@/components/layout/header';
@@ -98,7 +99,7 @@ export default function CategoriesPageClient({
               return (
                 <Link
                   key={String(cat.id)}
-                  href={`/${cat.slug}`}
+                  href={`/${categorySlug(cat.slug)}`}
                   className="group text-center"
                   aria-label={`Open ${cat.name}`}
                 >
@@ -151,7 +152,7 @@ export default function CategoriesPageClient({
                 return (
                   <Link
                     key={String(cat.id)}
-                    href={`/${cat.slug}`}
+                    href={`/${categorySlug(cat.slug)}`}
                     className="group text-center"
                     aria-label={`Open ${cat.name}`}
                   >

@@ -265,14 +265,15 @@ export default function OrdersManagement() {
     if (newStatus === 'processing' && customerEmail) {
       toast({ title: 'Sending Email...', description: 'Generating invoice...' });
       try {
-        await fetch('/api/send-invoice', {
+        const response = await fetch('/api/send-invoice', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ orderId, email: customerEmail }),
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await supabase.auth.getSession()).data.session?.access_token },
+          body: JSON.stringify({ orderId }),
         });
-        toast({ title: 'Email Sent', description: `Invoice sent to ${customerEmail}` });
-      } catch (err) {
-        console.error(err);
+        if (!response.ok) throw new Error('Invoice delivery failed');
+        toast({ title: 'Invoice sent to the verified order email' });
+      } catch {
+        toast({ title: 'Order updated, but the invoice could not be sent', variant: 'destructive' });
       }
     }
   };
