@@ -10,9 +10,7 @@ import { AuthProvider } from '@/lib/auth/auth-context';
 import { CartProvider } from '@/lib/cart/cart-context';
 import { CompareProvider } from '@/lib/compare/compare-context';
 import { WishlistProvider } from '@/lib/wishlist/wishlist-context';
-import { Toaster } from '@/components/ui/toaster';
-import { FloatingCartButton } from '@/components/cart/floating-cart-button';
-import { CompareBar } from '@/components/compare/compare-bar';
+import { StoreOverlays } from '@/components/store-overlays';
 import GAEvents from '@/components/GAEvents';
 import { getSiteUrl } from '@/lib/supabase/server';
 import { toSafeUrl } from '@/lib/site-url.server';
@@ -182,9 +180,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <div id="main-content" tabIndex={-1} className="min-h-screen outline-none">
                   {children}
                 </div>
-                <FloatingCartButton />
-                <CompareBar />
-                <Toaster />
+                <StoreOverlays />
               </CompareProvider>
             </WishlistProvider>
           </CartProvider>

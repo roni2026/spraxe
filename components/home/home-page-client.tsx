@@ -743,8 +743,13 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
               >
                 <CarouselContent className="-ml-0">
                   {heroFeaturedImages.map((item: any, idx: number) => {
-                    const src = getFeaturedImageSrc(item, false) || getFeaturedImageSrc(item, true);
-                    const mobile = getFeaturedImageSrc(item, true);
+                    // Only use bundled derivatives for the exact published artwork.
+                    // Admin replacements continue through the responsive CDN path.
+                    const bundled = item.updated_at === '2026-10-10T20:39:23.857+00:00' &&
+                      item.image_url === 'https://kybgrsqqvejbvjediowo.supabase.co/storage/v1/object/public/feature-image/featured/1769951790748-bd27d60e7912b.png' &&
+                      item.mobile_image_url === 'https://kybgrsqqvejbvjediowo.supabase.co/storage/v1/object/public/feature-image/featured/1769950520671-a3abca10f70e9.png';
+                    const mobile = bundled ? '/watch-offer-mobile.avif' : getFeaturedImageSrc(item, true);
+                    const src = bundled ? '/watch-offer-desktop.avif' : getFeaturedImageSrc(item, false) || mobile;
 
                     const distance = Math.abs(currentSlide - idx);
                     if (distance && (!warmSlides || Math.min(distance, heroFeaturedImages.length - distance) > 1)) {
@@ -756,7 +761,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                           <SafeImage
                             src={src}
                             mobileSrc={mobile || undefined}
-                            alt={String(item?.title || 'Featured')}
+                            alt={String(item?.title || (bundled ? 'Shop watches' : 'Featured'))}
                             fill
                             sizes="(max-width: 1279px) calc(100vw - 26px), 1246px"
                             className="object-cover"
@@ -906,59 +911,8 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
             </div>
           ) : (
             <>
-              {/* Mobile: horizontal snap row */}
-              <div className="md:hidden -mx-3 px-3 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                <div className="flex gap-2.5 min-w-max pb-1">
-                  {categories.map((cat) => {
-                    const isActive = expandedCategory?.id === cat.id;
-                    const isBusy = expandedLoading && isActive;
-                    return (
-                      <button
-                        key={(cat as any).id}
-                        type="button"
-                        aria-disabled={isBusy}
-                        onClick={() => void onCategoryClick(cat)}
-                        className={`group w-[4.75rem] shrink-0 text-center touch-manipulation select-none ${
-                          isBusy ? 'opacity-70' : ''
-                        }`}
-                        aria-label={`Expand ${(cat as any).name} products`}
-                      >
-                        <div
-                          className={`relative mx-auto flex h-[4.75rem] w-[4.75rem] items-center justify-center overflow-hidden rounded-2xl border bg-white p-2.5 transition ${
-                            isActive
-                              ? 'border-blue-900 shadow-md ring-2 ring-blue-900/10'
-                              : 'border-gray-200 shadow-sm group-active:scale-[0.98] group-hover:border-blue-300 group-hover:shadow'
-                          }`}
-                        >
-                          {(cat as any).image_url ? (
-                            <div className="relative h-full w-full">
-                              <SafeImage
-                                src={(cat as any).image_url}
-                                alt=""
-                                fill
-                                sizes="54px"
-                                className="object-contain object-center"
-                              />
-                            </div>
-                          ) : (
-                            <Package className="h-7 w-7 text-gray-300" />
-                          )}
-                        </div>
-                        <span
-                          className={`mt-1.5 block text-[11px] font-medium leading-tight line-clamp-2 px-0.5 min-h-[2.4em] flex items-center justify-center ${
-                            isActive ? 'text-blue-900' : 'text-gray-800'
-                          }`}
-                        >
-                          {(cat as any).name}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Desktop / tablet: responsive grid */}
-              <div className="hidden md:grid grid-cols-5 lg:grid-cols-7 xl:grid-cols-8 gap-3">
+              {/* Share the category buttons across the mobile row and desktop grid. */}
+              <div className="flex gap-2.5 -mx-3 px-3 pb-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:p-0 md:overflow-visible md:grid md:grid-cols-5 lg:grid-cols-7 xl:grid-cols-8 md:gap-3">
                 {categories.map((cat) => {
                   const isActive = expandedCategory?.id === cat.id;
                   const isBusy = expandedLoading && isActive;
@@ -966,13 +920,14 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                     <button
                       key={(cat as any).id}
                       type="button"
+                      aria-expanded={isActive}
                       aria-disabled={isBusy}
                       onClick={() => void onCategoryClick(cat)}
-                      className={`group text-center touch-manipulation select-none ${isBusy ? 'opacity-70' : ''}`}
+                      className={`group w-[4.75rem] shrink-0 md:w-full text-center touch-manipulation select-none ${isBusy ? 'opacity-70' : ''}`}
                       aria-label={`Expand ${(cat as any).name} products`}
                     >
                       <div
-                        className={`relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-2xl border bg-white p-3 transition ${
+                        className={`relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-2xl border bg-white p-2.5 md:p-3 transition ${
                           isActive
                             ? 'border-blue-900 shadow-md ring-2 ring-blue-900/10'
                             : 'border-gray-200 shadow-sm group-hover:-translate-y-0.5 group-hover:border-blue-300 group-hover:shadow-md'
@@ -984,16 +939,16 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                               src={(cat as any).image_url}
                               alt=""
                               fill
-                              sizes="90px"
+                              sizes="(max-width: 767px) 54px, 120px"
                               className="object-contain object-center transition-transform duration-300 group-hover:scale-105"
                             />
                           </div>
                         ) : (
-                          <Package className="h-9 w-9 text-gray-300" />
+                          <Package className="h-7 w-7 md:h-9 md:w-9 text-gray-300" />
                         )}
                       </div>
                       <span
-                        className={`mt-2 block text-sm font-medium leading-snug line-clamp-2 min-h-[2.6em] flex items-center justify-center ${
+                        className={`mt-1.5 md:mt-2 text-[11px] md:text-sm font-medium leading-tight md:leading-snug line-clamp-2 min-h-[2.4em] md:min-h-[2.6em] flex items-center justify-center ${
                           isActive ? 'text-blue-900' : 'text-gray-900 group-hover:text-blue-900'
                         }`}
                       >

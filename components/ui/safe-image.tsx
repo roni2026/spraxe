@@ -197,7 +197,7 @@ export function SafeImage({
     setImgSrc(isProxied ? normalized : toProxyUrl(normalized));
   };
 
-  if (isLocal || remoteOkForNextImage) {
+  if ((isLocal || remoteOkForNextImage) && !mobileSrc) {
     const { unoptimized, ...imgRest } = rest as any;
     return (
       <Image
