@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
 import { useWishlist } from '@/lib/wishlist/wishlist-context';
 import { useCart } from '@/lib/cart/cart-context';
+import { rememberPreview } from '@/lib/gallery-preview';
 import { SafeImage } from '@/components/ui/safe-image';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -207,6 +208,7 @@ export default function WishlistPageClient() {
                       {imgs?.[0] ? (
                         <SafeImage
                           src={imgs[0]}
+                          onLoad={event => rememberPreview(imgs[0], event.currentTarget)}
                           alt={p.name}
                           fill
                           sizes="(max-width: 768px) 50vw, (max-width: 1200px) 25vw, 18vw"

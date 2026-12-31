@@ -11,6 +11,7 @@ import { categorySlug } from '@/lib/seo/categories';
 import { Suspense, memo, useEffect, useMemo, useState, useCallback, useRef, ReactNode } from 'react';
 import Link from 'next/link';
 import categoryIcons from './category-icons.json';
+import { rememberPreview } from '@/lib/gallery-preview';
 import { SafeImage } from '@/components/ui/safe-image';
 
 
@@ -1118,6 +1119,7 @@ const ProductTile = memo(function ProductTile({ product, soldCount }: { product:
             {imgs?.[0] ? (
               <SafeImage
                 src={imgs[0]}
+                onLoad={event => rememberPreview(imgs[0], event.currentTarget)}
                 thumbnail
                 alt={product.name}
                 fill

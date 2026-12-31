@@ -26,8 +26,9 @@ import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/hooks/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { galleryPreview, rememberPreview } from '@/lib/gallery-preview';
 import { SafeImage } from '@/components/ui/safe-image';
-import { gallerySizes, preloadImages } from '@/lib/cloudinary/url';
+import { gallerySizes, warmGalleryImage } from '@/lib/cloudinary/url';
 import { DEFAULT_SIZE_OPTIONS, parseSizeChart } from '@/lib/utils/size-chart';
 
 import {
@@ -380,6 +381,7 @@ const ProductCard = React.memo(function ProductCard({
             // eslint-disable-next-line @next/next/no-img-element
             <SafeImage
               src={img}
+              onLoad={event => rememberPreview(img, event.currentTarget)}
               alt={p.name}
               fill
               sizes="(max-width: 768px) 50vw, 25vw"
@@ -923,6 +925,47 @@ function ReviewsSection({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function GalleryImage({ src, alt, zoomed, origin }: {
+  src: string;
+  alt: string;
+  zoomed: boolean;
+  origin: { x: number; y: number };
+}) {
+  // Snapshot the card at navigation time. A keyed remount resets this on
+  // slide changes, and a direct server-rendered visit has no preview.
+  const [preview, setPreview] = useState(() => galleryPreview(src));
+  return (
+    <>
+      <SafeImage
+        src={src}
+        alt={alt}
+        fill
+        sizes={gallerySizes}
+        priority
+        decoding="async"
+        onLoad={event => {
+          if (!preview) return;
+          const image = event.currentTarget;
+          const clear = () => {
+            if (image.complete && image.naturalWidth) setPreview(undefined);
+          };
+          if (image.decode) void image.decode().then(clear, clear);
+          else clear();
+        }}
+        className={`object-contain transition-transform cursor-zoom-in ${zoomed ? 'scale-150' : 'scale-100'}`}
+        style={{ transformOrigin: `${origin.x}% ${origin.y}%` }}
+      />
+      {preview && (
+        // Reuse the browser-selected derivative without another resize.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={preview} alt="" aria-hidden="true" decoding="sync"
+          referrerPolicy="no-referrer" onError={() => setPreview(undefined)}
+          className="pointer-events-none absolute inset-0 h-full w-full object-contain bg-inherit" />
+      )}
+    </>
   );
 }
 
@@ -1771,17 +1814,8 @@ export default function ProductDetailClient({
                     }}
                   >
                   {imgs.length > 0 ? (
-                    <SafeImage
-                      key={imgs[activeImage] || imgs[0]}
-                      src={imgs[activeImage] || imgs[0]}
-                      alt={product.name}
-                      fill
-                      sizes={gallerySizes}
-                      priority
-                      decoding="async"
-                      className={`object-contain transition-transform cursor-zoom-in ${zoomed ? 'scale-150' : 'scale-100'}`}
-                      style={{ transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%` }}
-                    />
+                    <GalleryImage key={mainImg} src={mainImg} alt={product.name}
+                      zoomed={zoomed} origin={zoomOrigin} />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">
                       <Package className="w-16 h-16 text-gray-300" />
@@ -1873,8 +1907,8 @@ export default function ProductDetailClient({
                           <button
                             key={img + idx}
                             onClick={() => setActiveImage(idx)}
-                            onMouseEnter={() => preloadImages([img], 828)}
-                            onTouchStart={() => preloadImages([img], 828)}
+                            onMouseEnter={() => warmGalleryImage(img)}
+                            onTouchStart={() => warmGalleryImage(img)}
                             className={`relative h-20 w-20 ${isFashionLayout ? 'rounded-md' : 'rounded-xl'} overflow-hidden border transition ${
                               idx === activeImage
                                 ? 'border-blue-700 ring-2 ring-blue-600/20'
@@ -1886,6 +1920,7 @@ export default function ProductDetailClient({
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <SafeImage
                               src={img}
+                              onLoad={event => rememberPreview(img, event.currentTarget)}
                               alt={`${product.name} thumbnail ${idx + 1}`}
                               fill
                               sizes="80px"

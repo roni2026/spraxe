@@ -14,6 +14,7 @@ type CategoryLite = Pick<
 import { categorySlug } from '@/lib/seo/categories';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { rememberPreview } from '@/lib/gallery-preview';
 import { SafeImage } from '@/components/ui/safe-image';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
@@ -1294,6 +1295,7 @@ const { toast } = useToast();
                                   // eslint-disable-next-line @next/next/no-img-element
                                   <SafeImage
                                     src={primaryImage}
+                                    onLoad={event => rememberPreview(primaryImage, event.currentTarget)}
                                     alt={product.name}
                                     fill
                                     sizes="(max-width: 768px) 50vw, (max-width: 1200px) 25vw, 20vw"
@@ -1378,6 +1380,7 @@ const { toast } = useToast();
                                   // eslint-disable-next-line @next/next/no-img-element
                                   <SafeImage
                                     src={primaryImage}
+                                    onLoad={event => rememberPreview(primaryImage, event.currentTarget)}
                                     alt={product.name}
                                     fill
                                     sizes="80px"
