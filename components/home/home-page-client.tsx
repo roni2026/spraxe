@@ -9,6 +9,7 @@ import { titleBrand } from '@/lib/catalog-brands';
 import { categorySlug } from '@/lib/seo/categories';
 import { Suspense, memo, useEffect, useMemo, useState, useCallback, useRef, ReactNode } from 'react';
 import Link from 'next/link';
+import categoryIcons from './category-icons.json';
 import { SafeImage } from '@/components/ui/safe-image';
 
 
@@ -731,7 +732,10 @@ export default function HomePageClient({
             <>
               {/* Share the category buttons across the mobile row and desktop grid. */}
               <div className="flex gap-2.5 -mx-3 px-3 pb-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:p-0 md:overflow-visible md:grid md:grid-cols-5 lg:grid-cols-7 xl:grid-cols-8 md:gap-3">
-                {categories.map((cat) => {
+                {categories.map((cat, index) => {
+                  // Match the full versioned URL so admin replacements take effect immediately.
+                  const original = cat.image_url;
+                  const icon = original && (categoryIcons as Record<string, string>)[original];
                   const isActive = expandedCategory?.id === cat.id;
                   const isBusy = expandedLoading && isActive;
                   return (
@@ -754,7 +758,9 @@ export default function HomePageClient({
                         {(cat as any).image_url ? (
                           <div className="relative h-full w-full">
                             <SafeImage
-                              src={(cat as any).image_url}
+                              src={icon || original || ''}
+                              unoptimized={!!icon}
+                              loading={icon && index < 8 ? 'eager' : 'lazy'}
                               alt=""
                               fill
                               sizes="(max-width: 767px) 54px, 120px"
@@ -1116,6 +1122,7 @@ const ProductTile = memo(function ProductTile({ product, soldCount }: { product:
             {imgs?.[0] ? (
               <SafeImage
                 src={imgs[0]}
+                thumbnail
                 alt={product.name}
                 fill
                 sizes="(max-width: 767px) calc(33vw - 16px), (max-width: 1023px) 26vw, 195px"

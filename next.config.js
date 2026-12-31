@@ -72,6 +72,9 @@ const nextConfig = {
 
   async headers() {
     return [{
+      source: '/category-icons/:file',
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+    }, {
       source: '/:section(admin|cart|login|register|invoice|dashboard|seller|wishlist|track-order|api)/:path*',
       headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
     }, {

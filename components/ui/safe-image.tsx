@@ -27,6 +27,7 @@ try {
 
 // Responsive widths for srcSet. Small set keeps HTML light while still covering
 // thumbnails → full-bleed product/hero images.
+const THUMBNAIL_WIDTHS = [128, 256, 384, 640];
 const CLOUDINARY_WIDTHS = [96, 256, 512, 828, 1280, 1920];
 
 function looksLikeHostPath(src: string): boolean {
@@ -85,12 +86,14 @@ function toProxyUrl(src: string): string {
 type SafeImageProps = Omit<ImageProps, 'src'> & {
   src: string;
   mobileSrc?: string;
+  thumbnail?: boolean;
   preferNextImageForRemote?: boolean;
 };
 
 export function SafeImage({
   src,
   mobileSrc,
+  thumbnail = false,
   alt,
   fill,
   className,
@@ -147,10 +150,10 @@ export function SafeImage({
 
   const initialSrcSet = React.useMemo(() => {
     if (useCloudinary && !isData && isRemoteUrl(normalized)) {
-      return buildCloudinarySrcSet(normalized, CLOUDINARY_WIDTHS);
+      return buildCloudinarySrcSet(normalized, thumbnail ? THUMBNAIL_WIDTHS : CLOUDINARY_WIDTHS);
     }
     return undefined;
-  }, [useCloudinary, isData, normalized]);
+  }, [useCloudinary, isData, normalized, thumbnail]);
 
   const [imgSrc, setImgSrc] = React.useState<string>(initial);
   const [imgSrcSet, setImgSrcSet] = React.useState<string | undefined>(initialSrcSet);

@@ -379,9 +379,9 @@ export function Header() {
 
       {/* Main header */}
       <header
-        className={`fixed top-0 left-0 right-0 z-40 border-b border-white/10 bg-[#0F48A2] md:bg-[#0F48A2]/95 md:backdrop-blur md:supports-[backdrop-filter]:bg-[#0F48A2]/80 transform-gpu [backface-visibility:hidden] will-change-transform transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        className={`fixed top-0 left-0 right-0 z-40 border-b border-white/10 bg-[#0F48A2] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
           hideHeader && !mobileSearchOpen && !suggestOpen && !categorySidebarOpen ? '-translate-y-full' : 'translate-y-0'
-        } ${isScrolled ? 'shadow-sm' : ''}`}
+        } ${isScrolled ? 'shadow-sm md:bg-[#0F48A2]/95 md:backdrop-blur md:supports-[backdrop-filter]:bg-[#0F48A2]/80' : ''}`}
       >
         <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6 relative">
           {/* Slightly taller header so the brand mark can be clearly visible */}
