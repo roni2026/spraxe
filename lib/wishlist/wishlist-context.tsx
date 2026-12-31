@@ -41,22 +41,29 @@ function safeParseIds(raw: string | null): string[] {
   }
 }
 
+const initialIds: string[] = [];
+
 export function WishlistProvider({ children }: { children: React.ReactNode }) {
-  const [ids, setIds] = React.useState<string[]>([]);
+  const [ids, setIds] = React.useState<string[]>(initialIds);
 
   // Load once
   React.useEffect(() => {
     try {
-      setIds(safeParseIds(window.localStorage.getItem(STORAGE_KEY)));
+      const saved = safeParseIds(window.localStorage.getItem(STORAGE_KEY));
+      if (saved.length) setIds(saved);
     } catch {
-      setIds([]);
+      // The initial empty wishlist is already correct.
     }
   }, []);
 
-  // Persist
+  // Never overwrite saved items with the initial server snapshot.
   React.useEffect(() => {
+    if (ids === initialIds) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
+      const serialized = JSON.stringify(ids);
+      if (window.localStorage.getItem(STORAGE_KEY) !== serialized) {
+        window.localStorage.setItem(STORAGE_KEY, serialized);
+      }
     } catch {
       // ignore
     }

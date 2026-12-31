@@ -7,7 +7,7 @@ import { Spotlight, ShoppingLinks, StockAlerts } from './shopping-tools';
 import { sectionOrder, type Snapshot } from './storefront';
 import { titleBrand } from '@/lib/catalog-brands';
 import { categorySlug } from '@/lib/seo/categories';
-import { memo, useEffect, useMemo, useState, useCallback, useRef, ReactNode } from 'react';
+import { Suspense, memo, useEffect, useMemo, useState, useCallback, useRef, ReactNode } from 'react';
 import Link from 'next/link';
 import { SafeImage } from '@/components/ui/safe-image';
 
@@ -253,9 +253,9 @@ export default function HomePageClient({
     (initialFeaturedImages?.length || 0) > 0 ||
     !!initialHomeMidBanner;
 
-  const [products, setProducts] = useState<Product[]>(dedupeByColorGroup(initialProducts as any) as any);
-  const [newArrivals, setNewArrivals] = useState<Product[]>(dedupeByColorGroup(initialNewArrivals as any) as any);
-  const [bestSellers, setBestSellers] = useState<Product[]>(dedupeByColorGroup(initialBestSellers as any) as any);
+  const [products, setProducts] = useState<Product[]>(() => dedupeByColorGroup(initialProducts as any) as any);
+  const [newArrivals, setNewArrivals] = useState<Product[]>(() => dedupeByColorGroup(initialNewArrivals as any) as any);
+  const [bestSellers, setBestSellers] = useState<Product[]>(() => dedupeByColorGroup(initialBestSellers as any) as any);
   const [bestSellerSoldMap, setBestSellerSoldMap] = useState<Record<string, number>>(
     initialBestSellerSoldMap
   );
@@ -293,7 +293,7 @@ export default function HomePageClient({
         : [];
 
       if (list.length === 0) {
-        setRecentlyViewed([]);
+        setRecentlyViewed(prev => prev.length ? [] : prev);
         return;
       }
 
@@ -333,13 +333,6 @@ export default function HomePageClient({
   const [expandedProducts, setExpandedProducts] = useState<any[]>([]);
   const [expandedBrand, setExpandedBrand] = useState<string>('All brand');
   const [expandedLoading, setExpandedLoading] = useState(false);
-
-  const [carouselApi, setCarouselApi] = useState<CarouselApi>();
-  const [currentSlide, setCurrentSlide] = useState(0);
-
-  const [infoCarouselApi, setInfoCarouselApi] = useState<CarouselApi>();
-  const [infoCurrentSlide, setInfoCurrentSlide] = useState(0);
-
 
   // Fallback client fetch (only if server didn't provide initial props)
   useEffect(() => {
@@ -497,50 +490,6 @@ export default function HomePageClient({
     };
   }, [loadRecentlyViewed]);
 
-  // Update slide index
-  useEffect(() => {
-    if (!carouselApi) return;
-    setCurrentSlide(carouselApi.selectedScrollSnap());
-    const onSelect = () => setCurrentSlide(carouselApi.selectedScrollSnap());
-    carouselApi.on('select', onSelect);
-    return () => { carouselApi.off('select', onSelect); };
-  }, [carouselApi]);
-
-  // The first slide is discoverable in server HTML. Avoid competing downloads
-  // from offscreen slides until the page has loaded or the user interacts.
-  const [warmSlides, setWarmSlides] = useState(false);
-  useEffect(() => {
-    const ready = () => setWarmSlides(true);
-    if (document.readyState === 'complete') ready();
-    else window.addEventListener('load', ready, { once: true });
-    return () => window.removeEventListener('load', ready);
-  }, []);
-  const [paused, setPaused] = useState(false);
-  useEffect(() => {
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => setPaused(motion.matches);
-    sync();
-    motion.addEventListener('change', sync);
-    return () => motion.removeEventListener('change', sync);
-  }, []);
-
-  useEffect(() => {
-    if (!carouselApi || !warmSlides || paused || heroFeaturedImages.length <= 1) return;
-    const id = window.setInterval(() => {
-      if (!document.hidden) carouselApi.scrollNext();
-    }, 6000);
-    return () => window.clearInterval(id);
-  }, [carouselApi, heroFeaturedImages.length, paused, warmSlides]);
-
-  // Update slide index (info carousel)
-  useEffect(() => {
-    if (!infoCarouselApi) return;
-    setInfoCurrentSlide(infoCarouselApi.selectedScrollSnap());
-    const onSelect = () => setInfoCurrentSlide(infoCarouselApi.selectedScrollSnap());
-    infoCarouselApi.on('select', onSelect);
-    return () => { infoCarouselApi.off('select', onSelect); };
-  }, [infoCarouselApi]);
-
   const onCategoryClick = async (cat: Category) => {
     // Toggle: clicking the already-open category closes it, so users don't have
     // to scroll down to the "Close" button to collapse it.
@@ -624,44 +573,8 @@ export default function HomePageClient({
   }, [expandedCategory?.id]);
 
 
-  const infoParagraphs = useMemo(
-    () => [
-      {
-        title: "Bangladesh’s Trusted Tech E-Commerce Store for Phones, Gadgets & Accessories",
-        text: `In Bangladesh, Spraxe has become a trusted destination for authentic gadgets and accessories. We bring together reliable brands in one place, offering everything from the latest smartphones and tablets to powerful laptops and smart wearables. You’ll also find essential accessories such as docks, hubs, protective gear, and stylus pens.
-
-Whether you shop online or visit our store, Spraxe is committed to delivering genuine products, fast delivery, and exceptional customer service. Our diverse collection is designed to suit every lifestyle—from students and tech enthusiasts to everyday users. Plus, our dedicated customer care team is always ready to assist with product selection, warranty support, and post-purchase services.`,
-      },
-      {
-        title: "Smartphones & Tablets from Apple, Samsung, Xiaomi, OnePlus & More",
-        text: `Searching for a dependable smartphone or tablet? We offer a wide selection of devices from the world’s most trusted brands, including Apple, Samsung, Xiaomi, OnePlus, and more. Whether you’re looking for a high-end flagship or a budget-friendly option, you can easily choose a device that fits your needs and budget.
-
-Our collection also includes the latest iPads and Galaxy Tabs, perfect for work, study, and entertainment. Every phone and tablet we sell is 100% authentic and backed by reliable after-sales support. Whether you’re upgrading your primary device or adding a secondary one, we ensure a smooth, secure, and satisfying shopping experience—both online and in-store—at competitive prices.`,
-      },
-      {
-        title: "Mobile Accessories You Can Rely On — Cables, Cases, Power Banks",
-        text: `The right accessories make everyday tech use more convenient. At Spraxe, we offer a complete range of dependable accessories, including fast-charging cables, durable power banks, magnetic wireless chargers, docks, and more. You’ll also find premium phone cases and screen protectors designed to keep your devices safe and secure.
-
-Looking for a stylus or an adapter for your MacBook? We have those too. Every accessory is carefully selected for quality, performance, and compatibility, ensuring they work exactly as expected. Whether you’re replacing an old charger or upgrading to a wireless power bank for the first time, Spraxe has the right solution for you.`,
-      },
-      {
-        title: "Smartwatches & Fitness Bands from Reliable Brands",
-        text: `Smartwatches are no longer just for telling time—they’ve become your health tracker, workout companion, and personal assistant. At Spraxe, we offer a diverse selection of wearables, including Apple Watch, Huawei Watch, Xiaomi fitness bands, and other popular options that combine style with everyday functionality.
-
-Stay connected with message notifications, track your activity, monitor your heart rate, or simply choose a design that matches your lifestyle. All our smartwatches and fitness bands are 100% authentic, built for long-term performance, and supported by reliable after-sales service with fast delivery.`,
-      },
-      {
-        title: "AirPods, Wireless Earbuds & Premium Audio Devices",
-        text: `Great sound makes every moment more enjoyable. At Spraxe, we bring you a carefully selected range of audio devices designed to deliver rich, clear, and uninterrupted sound. From original Apple AirPods and advanced noise-cancelling earbuds to studio-quality over-ear headphones and compact Bluetooth speakers, there’s something for every type of listener.
-
-Whether you’re enjoying music on your daily commute or relaxing at home, our audio gear brings your sound to life. All products are 100% authentic, quality-tested, and built to deliver a crisp, immersive audio experience every time you listen.`,
-      },
-    ],
-    []
-  );
-
   const renderProduct = (product: Product, showSold = false) => (
-    <ProductTile key={product.id} product={product} soldCount={showSold ? bestSellerSoldMap[product.id] || 0 : 0} />
+    <Suspense key={product.id} fallback={null}><ProductTile product={product} soldCount={showSold ? bestSellerSoldMap[product.id] || 0 : 0} /></Suspense>
   );
 
   const banner = homeMidBanner as
@@ -699,7 +612,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
   const [recommended, setRecommended] = useState<Product[]>([]);
   useEffect(() => {
     const ids = Array.from(new Set(recentlyViewed.map(p => p.category_id).filter(Boolean))).slice(0,3);
-    setRecommended([]);
+    setRecommended(prev => prev.length ? [] : prev);
     if (!ids.length || snapshot.hidden?.includes('recommended')) return;
     let active = true;
     const seen = new Set(recentlyViewed.map(p => p.color_group_id || p.id));
@@ -730,102 +643,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
       <main>
       <h1 className="sr-only">Shop gadgets, watches, fashion and home appliances in Bangladesh at Spraxe</h1>
       {/* Hero */}
-      <section aria-label="Featured offers" onPointerDown={() => setWarmSlides(true)} className="pt-4 pb-4 md:pt-7 md:pb-6">
-        <div className="w-full max-w-7xl mx-auto px-3 md:px-4">
-          <div className="relative overflow-hidden rounded-2xl border bg-white shadow-sm">
-            {loading ? (
-              <Skeleton className="w-full h-[220px] md:h-[380px]" />
-            ) : heroFeaturedImages.length > 0 ? (
-              <Carousel
-                opts={{ align: 'start', loop: heroFeaturedImages.length > 1 }}
-                className="w-full"
-                setApi={setCarouselApi}
-              >
-                <CarouselContent className="-ml-0">
-                  {heroFeaturedImages.map((item: any, idx: number) => {
-                    // Only use bundled derivatives for the exact published artwork.
-                    // Admin replacements continue through the responsive CDN path.
-                    const bundled = item.updated_at === '2026-10-10T20:39:23.857+00:00' &&
-                      item.image_url === 'https://kybgrsqqvejbvjediowo.supabase.co/storage/v1/object/public/feature-image/featured/1769951790748-bd27d60e7912b.png' &&
-                      item.mobile_image_url === 'https://kybgrsqqvejbvjediowo.supabase.co/storage/v1/object/public/feature-image/featured/1769950520671-a3abca10f70e9.png';
-                    const mobile = bundled ? '/watch-offer-mobile.avif' : getFeaturedImageSrc(item, true);
-                    const src = bundled ? '/watch-offer-desktop.avif' : getFeaturedImageSrc(item, false) || mobile;
-
-                    const distance = Math.abs(currentSlide - idx);
-                    if (distance && (!warmSlides || Math.min(distance, heroFeaturedImages.length - distance) > 1)) {
-                      return <CarouselItem key={item?.id ?? idx} className="pl-0 basis-full"><div className="h-[220px] md:h-[380px]" /></CarouselItem>;
-                    }
-                    const slide = (
-                      <div className="relative w-full h-[220px] md:h-[380px] bg-gray-100">
-                        {src ? (
-                          <SafeImage
-                            src={src}
-                            mobileSrc={mobile || undefined}
-                            alt={String(item?.title || (bundled ? 'Shop watches' : 'Featured'))}
-                            fill
-                            sizes="(max-width: 1279px) calc(100vw - 26px), 1246px"
-                            className="object-cover"
-                            priority={idx === 0}
-                            fetchPriority={idx === currentSlide ? 'high' : 'low'}
-                            loading={idx === 0 ? undefined : 'lazy'}
-                            draggable={false}
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-sm text-gray-500">
-                            {t("Image unavailable")}
-                          </div>
-                        )}
-                      </div>
-                    );
-
-                    return (
-                      <CarouselItem key={item?.id ?? idx} className="pl-0 basis-full">
-                        {item?.link_url ? (
-                          <Link href={item.link_url} prefetch={false} className="block">
-                            {slide}
-                          </Link>
-                        ) : (
-                          slide
-                        )}
-                      </CarouselItem>
-                    );
-                  })}
-                </CarouselContent>
-
-                {heroFeaturedImages.length > 1 ? (
-                  <>
-                    <button type="button" onClick={() => setPaused(value => !value)}
-                      className="absolute bottom-2 right-2 z-10 rounded-full bg-black/70 px-3 py-2 text-xs font-medium text-white">
-                      {paused ? t("Play slides") : t("Pause slides")}
-                    </button>
-                    <CarouselPrevious className="hidden md:flex left-2 bg-white/90 hover:bg-white border border-gray-200 shadow-sm text-gray-900 md:h-9 md:w-9" />
-                    <CarouselNext className="hidden md:flex right-2 bg-white/90 hover:bg-white border border-gray-200 shadow-sm text-gray-900 md:h-9 md:w-9" />
-                  </>
-                ) : null}
-
-                {heroFeaturedImages.length > 1 ? (
-                  <div className="hidden md:flex absolute bottom-2 left-12 right-32 justify-center">
-                    {heroFeaturedImages.map((_: any, index: number) => (
-                      <button
-                        key={index}
-                        onClick={() => carouselApi?.scrollTo(index)}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-blue-700"
-                        aria-current={currentSlide === index ? 'true' : undefined}
-                        aria-label={`Go to slide ${index + 1}`}
-                      ><span className={`block h-2 rounded-full shadow-sm ring-1 ring-black/20 ${currentSlide === index ? 'w-6 bg-blue-900' : 'w-2 bg-white'}`} /></button>
-                    ))}
-                  </div>
-                ) : null}
-              </Carousel>
-            ) : (
-              <div className="bg-blue-950 px-6 py-12 text-center text-white">
-                <h2 className="mb-5 text-2xl font-bold">{t("Explore Spraxe")}</h2>
-                <Link href="/products" className="inline-block rounded-full bg-white px-5 py-3 font-medium text-blue-950">{t("Shop all products")}</Link>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
+      <Offers heroFeaturedImages={heroFeaturedImages} loading={loading} />
 
       <ShoppingLinks />
       <StockAlerts />
@@ -1270,6 +1088,308 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
       )}
 
       {/* Info section: 2 paragraphs + image carousel, then 3 paragraphs below */}
+      <Suspense fallback={null}><StoreInfo infoCarouselImages={infoCarouselImages} /></Suspense>
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
+// Carousel movement and section controls should not rebuild unrelated tiles.
+const ProductTile = memo(function ProductTile({ product, soldCount }: { product: Product; soldCount: number }) {
+    const { t } = useLocale();
+    const { toggle: toggleWishlistId, isInWishlist } = useWishlist();
+    const imgs = parseImages(product.images);
+    const price = getPrice(product);
+    const retail = getRetail(product);
+    const discountPct = retail > 0 && retail > price ? Math.round(((retail - price) / retail) * 100) : 0;
+    const outOfStock = product?.stock_quantity != null && Number(product.stock_quantity) <= 0;
+
+    return (
+      <Card className="group h-full overflow-hidden rounded-xl md:rounded-2xl border border-gray-200/80 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+        <CardContent className="p-0 flex flex-col h-full">
+          <div className="relative">
+          <Link
+            href={`/products/${product.slug}`} prefetch={false}
+            className="relative aspect-square bg-gray-50 overflow-hidden block"
+          >
+            {imgs?.[0] ? (
+              <SafeImage
+                src={imgs[0]}
+                alt={product.name}
+                fill
+                sizes="(max-width: 767px) calc(33vw - 16px), (max-width: 1023px) 26vw, 195px"
+                className="object-cover transition duration-500 group-hover:scale-105"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center">
+                <Package className="w-10 h-10 text-gray-300" />
+              </div>
+            )}
+
+            {/* hover overlay */}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+
+            {soldCount > 0 && (
+              <div className="absolute top-2 left-2">
+                <Badge className="bg-black/80 text-white border border-white/10 ">
+                  <TrendingUp className="w-3 h-3 mr-1" />
+                  {t("Sold")} {soldCount}
+                </Badge>
+              </div>
+            )}
+
+            {discountPct > 0 && (
+              <div className="absolute top-2 right-2">
+                <Badge className="bg-emerald-700 text-white border border-emerald-700/20">
+                  {discountPct}{t("% OFF")}
+                </Badge>
+              </div>
+            )}
+
+            {outOfStock && (
+              <div className="absolute inset-0 bg-white/70  flex items-center justify-center">
+                <Badge className="bg-gray-900 text-white border border-white/10">{t("Out of stock")}</Badge>
+              </div>
+            )}
+          </Link>
+            {/* Wishlist */}
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const key = String((product as any).color_group_id || product.id);
+                const next = !isInWishlist(key);
+                toggleWishlistId(key);
+                toast({
+                  title: next ? t("Saved") : t("Removed"),
+                  description: next ? t("Added to wishlist.") : t("Removed from wishlist."),
+                });
+              }}
+              className="absolute bottom-2 right-2 z-10 rounded-full bg-white/90  p-1.5 md:p-2 shadow-sm border border-white/40 hover:bg-white"
+              aria-label={isInWishlist(String((product as any).color_group_id || product.id)) ? t("Remove from wishlist") : t("Add to wishlist")}
+              title={isInWishlist(String((product as any).color_group_id || product.id)) ? t("Remove from wishlist") : t("Add to wishlist")}
+            >
+              <Heart className={`h-4 w-4 ${isInWishlist(String((product as any).color_group_id || product.id)) ? 'fill-red-500 text-red-500' : 'text-gray-800'}`} />
+            </button>
+          </div>
+
+          <div className="p-2 sm:p-2.5 md:p-4 flex flex-col flex-1 gap-1 md:gap-2">
+            <Link href={`/products/${product.slug}`} prefetch={false} className="block">
+              <h3 className="text-[11px] sm:text-[13px] md:text-[15px] font-semibold text-gray-900 line-clamp-2 min-h-[2.1rem] sm:min-h-[2.35rem] leading-snug transition group-hover:text-blue-900">
+                {product.name}
+              </h3>
+            </Link>
+
+            <div className="mt-auto">
+              <div className="flex items-baseline gap-2">
+                <p className="text-[13px] sm:text-[15px] md:text-lg font-extrabold text-blue-900">{moneyBDT(price)}</p>
+                {discountPct > 0 && (
+                  <p className="text-xs text-gray-500 line-through">{moneyBDT(retail)}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+});
+
+// Keep slide changes and carousel setup independent of the catalog.
+const Offers = memo(function Offers({ heroFeaturedImages, loading }: { heroFeaturedImages: any[]; loading: boolean }) {
+  const { t } = useLocale();
+  const [carouselApi, setCarouselApi] = useState<CarouselApi>();
+  const [currentSlide, setCurrentSlide] = useState(0);
+
+  // Update slide index
+  useEffect(() => {
+    if (!carouselApi) return;
+    setCurrentSlide(carouselApi.selectedScrollSnap());
+    const onSelect = () => setCurrentSlide(carouselApi.selectedScrollSnap());
+    carouselApi.on('select', onSelect);
+    return () => { carouselApi.off('select', onSelect); };
+  }, [carouselApi]);
+
+  // The first slide is discoverable in server HTML. Avoid competing downloads
+  // from offscreen slides until the page has loaded or the user interacts.
+  const [warmSlides, setWarmSlides] = useState(false);
+  useEffect(() => {
+    const ready = () => setWarmSlides(true);
+    if (document.readyState === 'complete') ready();
+    else window.addEventListener('load', ready, { once: true });
+    return () => window.removeEventListener('load', ready);
+  }, []);
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setPaused(motion.matches);
+    sync();
+    motion.addEventListener('change', sync);
+    return () => motion.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!carouselApi || !warmSlides || paused || heroFeaturedImages.length <= 1) return;
+    const id = window.setInterval(() => {
+      if (!document.hidden) carouselApi.scrollNext();
+    }, 6000);
+    return () => window.clearInterval(id);
+  }, [carouselApi, heroFeaturedImages.length, paused, warmSlides]);
+
+  return (
+      <section aria-label="Featured offers" onPointerDown={() => setWarmSlides(true)} className="pt-4 pb-4 md:pt-7 md:pb-6">
+        <div className="w-full max-w-7xl mx-auto px-3 md:px-4">
+          <div className="relative overflow-hidden rounded-2xl border bg-white shadow-sm">
+            {loading ? (
+              <Skeleton className="w-full h-[220px] md:h-[380px]" />
+            ) : heroFeaturedImages.length > 0 ? (
+              <Carousel
+                opts={{ align: 'start', loop: heroFeaturedImages.length > 1 }}
+                className="w-full"
+                setApi={setCarouselApi}
+              >
+                <CarouselContent className="-ml-0">
+                  {heroFeaturedImages.map((item: any, idx: number) => {
+                    // Only use bundled derivatives for the exact published artwork.
+                    // Admin replacements continue through the responsive CDN path.
+                    const bundled = item.updated_at === '2026-10-10T20:39:23.857+00:00' &&
+                      item.image_url === 'https://kybgrsqqvejbvjediowo.supabase.co/storage/v1/object/public/feature-image/featured/1769951790748-bd27d60e7912b.png' &&
+                      item.mobile_image_url === 'https://kybgrsqqvejbvjediowo.supabase.co/storage/v1/object/public/feature-image/featured/1769950520671-a3abca10f70e9.png';
+                    const mobile = bundled ? '/watch-offer-mobile.avif' : getFeaturedImageSrc(item, true);
+                    const src = bundled ? '/watch-offer-desktop.avif' : getFeaturedImageSrc(item, false) || mobile;
+
+                    const distance = Math.abs(currentSlide - idx);
+                    if (distance && (!warmSlides || Math.min(distance, heroFeaturedImages.length - distance) > 1)) {
+                      return <CarouselItem key={item?.id ?? idx} className="pl-0 basis-full"><div className="h-[220px] md:h-[380px]" /></CarouselItem>;
+                    }
+                    const slide = (
+                      <div className="relative w-full h-[220px] md:h-[380px] bg-gray-100">
+                        {src ? (
+                          <SafeImage
+                            src={src}
+                            mobileSrc={mobile || undefined}
+                            alt={String(item?.title || (bundled ? 'Shop watches' : 'Featured'))}
+                            fill
+                            sizes="(max-width: 1279px) calc(100vw - 26px), 1246px"
+                            className="object-cover"
+                            priority={idx === 0}
+                            fetchPriority={idx === currentSlide ? 'high' : 'low'}
+                            loading={idx === 0 ? undefined : 'lazy'}
+                            draggable={false}
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-sm text-gray-500">
+                            {t("Image unavailable")}
+                          </div>
+                        )}
+                      </div>
+                    );
+
+                    return (
+                      <CarouselItem key={item?.id ?? idx} className="pl-0 basis-full">
+                        {item?.link_url ? (
+                          <Link href={item.link_url} prefetch={false} className="block">
+                            {slide}
+                          </Link>
+                        ) : (
+                          slide
+                        )}
+                      </CarouselItem>
+                    );
+                  })}
+                </CarouselContent>
+
+                {heroFeaturedImages.length > 1 ? (
+                  <>
+                    <button type="button" onClick={() => setPaused(value => !value)}
+                      className="absolute bottom-2 right-2 z-10 rounded-full bg-black/70 px-3 py-2 text-xs font-medium text-white">
+                      {paused ? t("Play slides") : t("Pause slides")}
+                    </button>
+                    <CarouselPrevious className="hidden md:flex left-2 bg-white/90 hover:bg-white border border-gray-200 shadow-sm text-gray-900 md:h-9 md:w-9" />
+                    <CarouselNext className="hidden md:flex right-2 bg-white/90 hover:bg-white border border-gray-200 shadow-sm text-gray-900 md:h-9 md:w-9" />
+                  </>
+                ) : null}
+
+                {heroFeaturedImages.length > 1 ? (
+                  <div className="hidden md:flex absolute bottom-2 left-12 right-32 justify-center">
+                    {heroFeaturedImages.map((_: any, index: number) => (
+                      <button
+                        key={index}
+                        onClick={() => carouselApi?.scrollTo(index)}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-blue-700"
+                        aria-current={currentSlide === index ? 'true' : undefined}
+                        aria-label={`Go to slide ${index + 1}`}
+                      ><span className={`block h-2 rounded-full shadow-sm ring-1 ring-black/20 ${currentSlide === index ? 'w-6 bg-blue-900' : 'w-2 bg-white'}`} /></button>
+                    ))}
+                  </div>
+                ) : null}
+              </Carousel>
+            ) : (
+              <div className="bg-blue-950 px-6 py-12 text-center text-white">
+                <h2 className="mb-5 text-2xl font-bold">{t("Explore Spraxe")}</h2>
+                <Link href="/products" className="inline-block rounded-full bg-white px-5 py-3 font-medium text-blue-950">{t("Shop all products")}</Link>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+  );
+});
+
+const StoreInfo = memo(function StoreInfo({ infoCarouselImages }: { infoCarouselImages: any[] }) {
+  const { t } = useLocale();
+  const [infoCarouselApi, setInfoCarouselApi] = useState<CarouselApi>();
+  const [infoCurrentSlide, setInfoCurrentSlide] = useState(0);
+
+
+  // Update slide index (info carousel)
+  useEffect(() => {
+    if (!infoCarouselApi) return;
+    setInfoCurrentSlide(infoCarouselApi.selectedScrollSnap());
+    const onSelect = () => setInfoCurrentSlide(infoCarouselApi.selectedScrollSnap());
+    infoCarouselApi.on('select', onSelect);
+    return () => { infoCarouselApi.off('select', onSelect); };
+  }, [infoCarouselApi]);
+
+  const infoParagraphs = useMemo(
+    () => [
+      {
+        title: "Bangladesh’s Trusted Tech E-Commerce Store for Phones, Gadgets & Accessories",
+        text: `In Bangladesh, Spraxe has become a trusted destination for authentic gadgets and accessories. We bring together reliable brands in one place, offering everything from the latest smartphones and tablets to powerful laptops and smart wearables. You’ll also find essential accessories such as docks, hubs, protective gear, and stylus pens.
+
+Whether you shop online or visit our store, Spraxe is committed to delivering genuine products, fast delivery, and exceptional customer service. Our diverse collection is designed to suit every lifestyle—from students and tech enthusiasts to everyday users. Plus, our dedicated customer care team is always ready to assist with product selection, warranty support, and post-purchase services.`,
+      },
+      {
+        title: "Smartphones & Tablets from Apple, Samsung, Xiaomi, OnePlus & More",
+        text: `Searching for a dependable smartphone or tablet? We offer a wide selection of devices from the world’s most trusted brands, including Apple, Samsung, Xiaomi, OnePlus, and more. Whether you’re looking for a high-end flagship or a budget-friendly option, you can easily choose a device that fits your needs and budget.
+
+Our collection also includes the latest iPads and Galaxy Tabs, perfect for work, study, and entertainment. Every phone and tablet we sell is 100% authentic and backed by reliable after-sales support. Whether you’re upgrading your primary device or adding a secondary one, we ensure a smooth, secure, and satisfying shopping experience—both online and in-store—at competitive prices.`,
+      },
+      {
+        title: "Mobile Accessories You Can Rely On — Cables, Cases, Power Banks",
+        text: `The right accessories make everyday tech use more convenient. At Spraxe, we offer a complete range of dependable accessories, including fast-charging cables, durable power banks, magnetic wireless chargers, docks, and more. You’ll also find premium phone cases and screen protectors designed to keep your devices safe and secure.
+
+Looking for a stylus or an adapter for your MacBook? We have those too. Every accessory is carefully selected for quality, performance, and compatibility, ensuring they work exactly as expected. Whether you’re replacing an old charger or upgrading to a wireless power bank for the first time, Spraxe has the right solution for you.`,
+      },
+      {
+        title: "Smartwatches & Fitness Bands from Reliable Brands",
+        text: `Smartwatches are no longer just for telling time—they’ve become your health tracker, workout companion, and personal assistant. At Spraxe, we offer a diverse selection of wearables, including Apple Watch, Huawei Watch, Xiaomi fitness bands, and other popular options that combine style with everyday functionality.
+
+Stay connected with message notifications, track your activity, monitor your heart rate, or simply choose a design that matches your lifestyle. All our smartwatches and fitness bands are 100% authentic, built for long-term performance, and supported by reliable after-sales service with fast delivery.`,
+      },
+      {
+        title: "AirPods, Wireless Earbuds & Premium Audio Devices",
+        text: `Great sound makes every moment more enjoyable. At Spraxe, we bring you a carefully selected range of audio devices designed to deliver rich, clear, and uninterrupted sound. From original Apple AirPods and advanced noise-cancelling earbuds to studio-quality over-ear headphones and compact Bluetooth speakers, there’s something for every type of listener.
+
+Whether you’re enjoying music on your daily commute or relaxing at home, our audio gear brings your sound to life. All products are 100% authentic, quality-tested, and built to deliver a crisp, immersive audio experience every time you listen.`,
+      },
+    ],
+    []
+  );
+
+  return (
       <section
         className="relative py-8 md:py-12 bg-gradient-to-b from-gray-50 via-white to-gray-50"
         style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 900px' }}
@@ -1409,110 +1529,5 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
         </div>
       </section>
 
-      </main>
-      <Footer />
-    </div>
   );
-}
-
-// Carousel movement and section controls should not rebuild unrelated tiles.
-const ProductTile = memo(function ProductTile({ product, soldCount }: { product: Product; soldCount: number }) {
-    const { t } = useLocale();
-    const { toggle: toggleWishlistId, isInWishlist } = useWishlist();
-    const imgs = parseImages(product.images);
-    const price = getPrice(product);
-    const retail = getRetail(product);
-    const discountPct = retail > 0 && retail > price ? Math.round(((retail - price) / retail) * 100) : 0;
-    const outOfStock = product?.stock_quantity != null && Number(product.stock_quantity) <= 0;
-
-    return (
-      <Card className="group h-full overflow-hidden rounded-xl md:rounded-2xl border border-gray-200/80 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
-        <CardContent className="p-0 flex flex-col h-full">
-          <div className="relative">
-          <Link
-            href={`/products/${product.slug}`} prefetch={false}
-            className="relative aspect-square bg-gray-50 overflow-hidden block"
-          >
-            {imgs?.[0] ? (
-              <SafeImage
-                src={imgs[0]}
-                alt={product.name}
-                fill
-                sizes="(max-width: 767px) calc(33vw - 16px), (max-width: 1023px) 26vw, 195px"
-                className="object-cover transition duration-500 group-hover:scale-105"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center">
-                <Package className="w-10 h-10 text-gray-300" />
-              </div>
-            )}
-
-            {/* hover overlay */}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-
-            {soldCount > 0 && (
-              <div className="absolute top-2 left-2">
-                <Badge className="bg-black/80 text-white border border-white/10 ">
-                  <TrendingUp className="w-3 h-3 mr-1" />
-                  {t("Sold")} {soldCount}
-                </Badge>
-              </div>
-            )}
-
-            {discountPct > 0 && (
-              <div className="absolute top-2 right-2">
-                <Badge className="bg-emerald-700 text-white border border-emerald-700/20">
-                  {discountPct}{t("% OFF")}
-                </Badge>
-              </div>
-            )}
-
-            {outOfStock && (
-              <div className="absolute inset-0 bg-white/70  flex items-center justify-center">
-                <Badge className="bg-gray-900 text-white border border-white/10">{t("Out of stock")}</Badge>
-              </div>
-            )}
-          </Link>
-            {/* Wishlist */}
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const key = String((product as any).color_group_id || product.id);
-                const next = !isInWishlist(key);
-                toggleWishlistId(key);
-                toast({
-                  title: next ? t("Saved") : t("Removed"),
-                  description: next ? t("Added to wishlist.") : t("Removed from wishlist."),
-                });
-              }}
-              className="absolute bottom-2 right-2 z-10 rounded-full bg-white/90  p-1.5 md:p-2 shadow-sm border border-white/40 hover:bg-white"
-              aria-label={isInWishlist(String((product as any).color_group_id || product.id)) ? t("Remove from wishlist") : t("Add to wishlist")}
-              title={isInWishlist(String((product as any).color_group_id || product.id)) ? t("Remove from wishlist") : t("Add to wishlist")}
-            >
-              <Heart className={`h-4 w-4 ${isInWishlist(String((product as any).color_group_id || product.id)) ? 'fill-red-500 text-red-500' : 'text-gray-800'}`} />
-            </button>
-          </div>
-
-          <div className="p-2 sm:p-2.5 md:p-4 flex flex-col flex-1 gap-1 md:gap-2">
-            <Link href={`/products/${product.slug}`} prefetch={false} className="block">
-              <h3 className="text-[11px] sm:text-[13px] md:text-[15px] font-semibold text-gray-900 line-clamp-2 min-h-[2.1rem] sm:min-h-[2.35rem] leading-snug transition group-hover:text-blue-900">
-                {product.name}
-              </h3>
-            </Link>
-
-            <div className="mt-auto">
-              <div className="flex items-baseline gap-2">
-                <p className="text-[13px] sm:text-[15px] md:text-lg font-extrabold text-blue-900">{moneyBDT(price)}</p>
-                {discountPct > 0 && (
-                  <p className="text-xs text-gray-500 line-through">{moneyBDT(retail)}</p>
-                )}
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    );
 });
