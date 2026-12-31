@@ -140,15 +140,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
 import { Package, ChevronRight, Sparkles, TrendingUp, Heart, X } from 'lucide-react';
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselApi,
-  CarouselNext,
-  CarouselPrevious,
-} from '@/components/ui/carousel';
-
 // 1) DEFINE MAIN CATEGORIES TO SHOW
 const TARGET_CATEGORIES = [
   "Women’s Fashion",
@@ -1204,20 +1195,31 @@ const ProductTile = memo(function ProductTile({ product, soldCount }: { product:
     );
 });
 
+// Native snapping keeps layout and touch scrolling in the browser. Read
+// geometry only when navigating or scrolling, including after a resize.
+function useSlideTrack(count: number) {
+  const track = useRef<HTMLDivElement>(null);
+  const [current, setCurrent] = useState(0);
+  const sync = useCallback(() => {
+    const el = track.current;
+    if (!el?.clientWidth || !count) return;
+    const next = Math.round(el.scrollLeft / el.clientWidth);
+    setCurrent(Math.max(0, Math.min(count - 1, next)));
+  }, [count]);
+  const go = useCallback((index: number) => {
+    const el = track.current;
+    if (!el || !count) return;
+    const next = (index + count) % count;
+    const instant = index < 0 || index >= count || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ left: next * el.clientWidth, behavior: instant ? 'instant' : 'smooth' });
+  }, [count]);
+  return { track, current, go, sync };
+}
+
 // Keep slide changes and carousel setup independent of the catalog.
 const Offers = memo(function Offers({ heroFeaturedImages, loading }: { heroFeaturedImages: any[]; loading: boolean }) {
   const { t } = useLocale();
-  const [carouselApi, setCarouselApi] = useState<CarouselApi>();
-  const [currentSlide, setCurrentSlide] = useState(0);
-
-  // Update slide index
-  useEffect(() => {
-    if (!carouselApi) return;
-    setCurrentSlide(carouselApi.selectedScrollSnap());
-    const onSelect = () => setCurrentSlide(carouselApi.selectedScrollSnap());
-    carouselApi.on('select', onSelect);
-    return () => { carouselApi.off('select', onSelect); };
-  }, [carouselApi]);
+  const { track, current: currentSlide, go, sync } = useSlideTrack(heroFeaturedImages.length);
 
   // The first slide is discoverable in server HTML. Avoid competing downloads
   // from offscreen slides until the page has loaded or the user interacts.
@@ -1238,12 +1240,14 @@ const Offers = memo(function Offers({ heroFeaturedImages, loading }: { heroFeatu
   }, []);
 
   useEffect(() => {
-    if (!carouselApi || !warmSlides || paused || heroFeaturedImages.length <= 1) return;
+    if (!warmSlides || paused || heroFeaturedImages.length <= 1) return;
     const id = window.setInterval(() => {
-      if (!document.hidden) carouselApi.scrollNext();
+      if (!document.hidden && !track.current?.contains(document.activeElement)) {
+        go(currentSlide + 1);
+      }
     }, 6000);
     return () => window.clearInterval(id);
-  }, [carouselApi, heroFeaturedImages.length, paused, warmSlides]);
+  }, [currentSlide, go, heroFeaturedImages.length, paused, track, warmSlides]);
 
   return (
       <section aria-label="Featured offers" onPointerDown={() => setWarmSlides(true)} className="pt-4 pb-4 md:pt-7 md:pb-6">
@@ -1252,12 +1256,9 @@ const Offers = memo(function Offers({ heroFeaturedImages, loading }: { heroFeatu
             {loading ? (
               <Skeleton className="w-full h-[220px] md:h-[380px]" />
             ) : heroFeaturedImages.length > 0 ? (
-              <Carousel
-                opts={{ align: 'start', loop: heroFeaturedImages.length > 1 }}
-                className="w-full"
-                setApi={setCarouselApi}
-              >
-                <CarouselContent className="-ml-0">
+              <div role="group" aria-roledescription="carousel" className="relative w-full">
+                <div ref={track} onScroll={sync}
+                  className="flex overflow-x-auto [scroll-snap-type:x_mandatory] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {heroFeaturedImages.map((item: any, idx: number) => {
                     // Only use bundled derivatives for the exact published artwork.
                     // Admin replacements continue through the responsive CDN path.
@@ -1269,7 +1270,7 @@ const Offers = memo(function Offers({ heroFeaturedImages, loading }: { heroFeatu
 
                     const distance = Math.abs(currentSlide - idx);
                     if (distance && (!warmSlides || Math.min(distance, heroFeaturedImages.length - distance) > 1)) {
-                      return <CarouselItem key={item?.id ?? idx} className="pl-0 basis-full"><div className="h-[220px] md:h-[380px]" /></CarouselItem>;
+                      return <div role="group" aria-roledescription="slide" key={item?.id ?? idx} className="min-w-0 shrink-0 basis-full snap-start"><div className="h-[220px] md:h-[380px]" /></div>;
                     }
                     const slide = (
                       <div className="relative w-full h-[220px] md:h-[380px] bg-gray-100">
@@ -1295,7 +1296,7 @@ const Offers = memo(function Offers({ heroFeaturedImages, loading }: { heroFeatu
                     );
 
                     return (
-                      <CarouselItem key={item?.id ?? idx} className="pl-0 basis-full">
+                      <div role="group" aria-roledescription="slide" key={item?.id ?? idx} className="min-w-0 shrink-0 basis-full snap-start">
                         {item?.link_url ? (
                           <Link href={item.link_url} prefetch={false} className="block">
                             {slide}
@@ -1303,10 +1304,10 @@ const Offers = memo(function Offers({ heroFeaturedImages, loading }: { heroFeatu
                         ) : (
                           slide
                         )}
-                      </CarouselItem>
+                      </div>
                     );
                   })}
-                </CarouselContent>
+                </div>
 
                 {heroFeaturedImages.length > 1 ? (
                   <>
@@ -1314,8 +1315,12 @@ const Offers = memo(function Offers({ heroFeaturedImages, loading }: { heroFeatu
                       className="absolute bottom-2 right-2 z-10 rounded-full bg-black/70 px-3 py-2 text-xs font-medium text-white">
                       {paused ? t("Play slides") : t("Pause slides")}
                     </button>
-                    <CarouselPrevious className="hidden md:flex left-2 bg-white/90 hover:bg-white border border-gray-200 shadow-sm text-gray-900 md:h-9 md:w-9" />
-                    <CarouselNext className="hidden md:flex right-2 bg-white/90 hover:bg-white border border-gray-200 shadow-sm text-gray-900 md:h-9 md:w-9" />
+                    <button type="button" aria-label="Previous slide" onClick={() => go(currentSlide - 1)} className="absolute top-1/2 -translate-y-1/2 items-center justify-center rounded-full hidden md:flex left-2 bg-white/90 hover:bg-white border border-gray-200 shadow-sm text-gray-900 md:h-9 md:w-9">
+                      <ChevronRight className="h-5 w-5 rotate-180" />
+                    </button>
+                    <button type="button" aria-label="Next slide" onClick={() => go(currentSlide + 1)} className="absolute top-1/2 -translate-y-1/2 items-center justify-center rounded-full hidden md:flex right-2 bg-white/90 hover:bg-white border border-gray-200 shadow-sm text-gray-900 md:h-9 md:w-9">
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
                   </>
                 ) : null}
 
@@ -1324,7 +1329,7 @@ const Offers = memo(function Offers({ heroFeaturedImages, loading }: { heroFeatu
                     {heroFeaturedImages.map((_: any, index: number) => (
                       <button
                         key={index}
-                        onClick={() => carouselApi?.scrollTo(index)}
+                        onClick={() => go(index)}
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-blue-700"
                         aria-current={currentSlide === index ? 'true' : undefined}
                         aria-label={`Go to slide ${index + 1}`}
@@ -1332,7 +1337,7 @@ const Offers = memo(function Offers({ heroFeaturedImages, loading }: { heroFeatu
                     ))}
                   </div>
                 ) : null}
-              </Carousel>
+              </div>
             ) : (
               <div className="bg-blue-950 px-6 py-12 text-center text-white">
                 <h2 className="mb-5 text-2xl font-bold">{t("Explore Spraxe")}</h2>
@@ -1347,18 +1352,7 @@ const Offers = memo(function Offers({ heroFeaturedImages, loading }: { heroFeatu
 
 const StoreInfo = memo(function StoreInfo({ infoCarouselImages }: { infoCarouselImages: any[] }) {
   const { t } = useLocale();
-  const [infoCarouselApi, setInfoCarouselApi] = useState<CarouselApi>();
-  const [infoCurrentSlide, setInfoCurrentSlide] = useState(0);
-
-
-  // Update slide index (info carousel)
-  useEffect(() => {
-    if (!infoCarouselApi) return;
-    setInfoCurrentSlide(infoCarouselApi.selectedScrollSnap());
-    const onSelect = () => setInfoCurrentSlide(infoCarouselApi.selectedScrollSnap());
-    infoCarouselApi.on('select', onSelect);
-    return () => { infoCarouselApi.off('select', onSelect); };
-  }, [infoCarouselApi]);
+  const { track, current: infoCurrentSlide, go, sync } = useSlideTrack(infoCarouselImages.length);
 
   const infoParagraphs = useMemo(
     () => [
@@ -1425,16 +1419,13 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
             <div className="rounded-2xl bg-white text-gray-900 shadow-sm ring-1 ring-black/5 hover:shadow-md transition-shadow h-full overflow-hidden min-h-[200px]">
               {infoCarouselImages.length > 0 ? (
                 <div className="relative w-full h-full min-h-[200px]">
-                  <Carousel
-                    opts={{ align: 'start', loop: infoCarouselImages.length > 1 }}
-                    className="w-full h-full"
-                    setApi={setInfoCarouselApi}
-                  >
-                    <CarouselContent className="h-full">
+                  <div role="group" aria-roledescription="carousel" className="relative w-full h-full">
+                    <div ref={track} onScroll={sync}
+                      className="flex overflow-x-auto [scroll-snap-type:x_mandatory] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden h-full">
                       {infoCarouselImages.map((img: any) => {
                         const src = getFeaturedImageSrc(img, false) || getFeaturedImageSrc(img, true);
                         return (
-                          <CarouselItem key={img.id} className="h-full">
+                          <div role="group" aria-roledescription="slide" key={img.id} className="h-full min-w-0 shrink-0 basis-full snap-start">
                             {img.link_url ? (
                               <Link href={img.link_url} prefetch={false} className="block h-full">
                                 <div className="relative w-full h-full bg-gray-100">
@@ -1472,25 +1463,29 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                                 )}
                               </div>
                             )}
-                          </CarouselItem>
+                          </div>
                         );
                       })}
-                    </CarouselContent>
+                    </div>
 
                     {infoCarouselImages.length > 1 ? (
                       <>
-                        <CarouselPrevious className="left-2 bg-white hover:bg-white border border-gray-300 shadow-md text-gray-900 h-8 w-8 md:h-10 md:w-10" />
-                        <CarouselNext className="right-2 bg-white hover:bg-white border border-gray-300 shadow-md text-gray-900 h-8 w-8 md:h-10 md:w-10" />
+                        <button type="button" aria-label="Previous slide" onClick={() => go(infoCurrentSlide - 1)} className="absolute top-1/2 -translate-y-1/2 items-center justify-center rounded-full flex left-2 bg-white hover:bg-white border border-gray-300 shadow-md text-gray-900 h-8 w-8 md:h-10 md:w-10">
+                          <ChevronRight className="h-5 w-5 rotate-180" />
+                        </button>
+                        <button type="button" aria-label="Next slide" onClick={() => go(infoCurrentSlide + 1)} className="absolute top-1/2 -translate-y-1/2 items-center justify-center rounded-full flex right-2 bg-white hover:bg-white border border-gray-300 shadow-md text-gray-900 h-8 w-8 md:h-10 md:w-10">
+                          <ChevronRight className="h-5 w-5" />
+                        </button>
                       </>
                     ) : null}
-                  </Carousel>
+                  </div>
 
                   {infoCarouselImages.length > 1 ? (
                     <div className="absolute bottom-2 left-0 right-0 flex justify-center">
                       {infoCarouselImages.map((_: any, index: number) => (
                         <button
                           key={index}
-                          onClick={() => infoCarouselApi?.scrollTo(index)}
+                          onClick={() => go(index)}
                           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-blue-700"
                         aria-current={infoCurrentSlide === index ? 'true' : undefined}
                         aria-label={`Go to slide ${index + 1}`}
