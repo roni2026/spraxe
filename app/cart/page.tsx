@@ -29,7 +29,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const SHIPPING_INSIDE_DHAKA = 60;
 const SHIPPING_OUTSIDE_DHAKA = 120;
-const BKASH_NUMBER = '01XXXXXXXXX';
+const BKASH_NUMBER = process.env.NEXT_PUBLIC_BKASH_NUMBER?.trim() ?? '';
+const bkashAvailable = /^01[3-9][0-9]{8}$/.test(BKASH_NUMBER);
 
 const isClothingCategory = (name?: string | null, slug?: string | null) => {
   const hay = `${name || ''} ${slug || ''}`.toLowerCase();
@@ -261,11 +262,13 @@ export default function CartPage() {
       if (user) {
         router.push('/dashboard');
       } else {
-        router.push(
-          `/track-order?orderNumber=${encodeURIComponent(String(json.orderNumber || ''))}&contact=${encodeURIComponent(
-            normalizePhone(guestPhone)
-          )}&success=1`
-        );
+        const number = String(json.orderNumber || '');
+        try {
+          sessionStorage.setItem('track-contact:' + number, normalizePhone(guestPhone));
+        } catch {
+          // Tracking still works with manual contact entry when storage is disabled.
+        }
+        router.push(`/track-order?orderNumber=${encodeURIComponent(number)}&success=1`);
       }
     } catch (error: any) {
       console.error(error);
@@ -521,41 +524,43 @@ export default function CartPage() {
               )}
             </div>
 
-            <div
-              onClick={() => setPaymentMethod('bkash')}
-              className={`flex flex-col gap-3 rounded-xl border p-4 cursor-pointer ${
-                paymentMethod === 'bkash' ? 'border-emerald-500 bg-emerald-50' : 'bg-white'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <RadioGroupItem value="bkash" id={`${idPrefix}-bkash`} />
-                  <Label htmlFor={`${idPrefix}-bkash`} className="cursor-pointer font-semibold text-gray-900">
-                    বিকাশ
-                  </Label>
+            {bkashAvailable && (
+              <div
+                onClick={() => setPaymentMethod('bkash')}
+                className={`flex flex-col gap-3 rounded-xl border p-4 cursor-pointer ${
+                  paymentMethod === 'bkash' ? 'border-emerald-500 bg-emerald-50' : 'bg-white'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <RadioGroupItem value="bkash" id={`${idPrefix}-bkash`} />
+                    <Label htmlFor={`${idPrefix}-bkash`} className="cursor-pointer font-semibold text-gray-900">
+                      বিকাশ
+                    </Label>
+                  </div>
+                  <span className="text-sm text-gray-600">আগে পেমেন্ট করুন</span>
                 </div>
-                <span className="text-sm text-gray-600">আগে পেমেন্ট করুন</span>
+                {paymentMethod === 'bkash' && (
+                  <div className="space-y-3 rounded-lg border border-emerald-100 bg-white p-3">
+                    <div className="text-sm font-semibold text-gray-900">
+                      এই নম্বরে টাকা পাঠান: <span className="font-bold">{BKASH_NUMBER}</span>
+                    </div>
+                    <div className="text-xs text-gray-600">টাকা পাঠানোর পর আপনার বিকাশ TRX ID লিখুন।</div>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-semibold text-gray-900">TRX ID</Label>
+                      <Input
+                        value={trxId}
+                        onChange={(e) => setTrxId(e.target.value)}
+                        placeholder="Transaction ID দিন"
+                      />
+                      {!isTrxOk && (
+                        <div className="text-xs text-red-600">TRX ID দিন যাতে আপনার পেমেন্ট যাচাই করা যায়।</div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
-              {paymentMethod === 'bkash' && (
-                <div className="space-y-3 rounded-lg border border-emerald-100 bg-white p-3">
-                  <div className="text-sm font-semibold text-gray-900">
-                    এই নম্বরে টাকা পাঠান: <span className="font-bold">{BKASH_NUMBER}</span>
-                  </div>
-                  <div className="text-xs text-gray-600">টাকা পাঠানোর পর আপনার বিকাশ TRX ID লিখুন।</div>
-                  <div className="space-y-2">
-                    <Label className="text-sm font-semibold text-gray-900">TRX ID</Label>
-                    <Input
-                      value={trxId}
-                      onChange={(e) => setTrxId(e.target.value)}
-                      placeholder="Transaction ID দিন"
-                    />
-                    {!isTrxOk && (
-                      <div className="text-xs text-red-600">TRX ID দিন যাতে আপনার পেমেন্ট যাচাই করা যায়।</div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+            )}
           </RadioGroup>
         </div>
 

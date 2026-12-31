@@ -553,16 +553,25 @@ export default function HomePageClient({
     setCurrentSlide(carouselApi.selectedScrollSnap());
     const onSelect = () => setCurrentSlide(carouselApi.selectedScrollSnap());
     carouselApi.on('select', onSelect);
+    return () => { carouselApi.off('select', onSelect); };
   }, [carouselApi]);
 
-  // Auto-slide hero
+  const [paused, setPaused] = useState(false);
   useEffect(() => {
-    if (!carouselApi || heroFeaturedImages.length <= 1) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setPaused(motion.matches);
+    sync();
+    motion.addEventListener('change', sync);
+    return () => motion.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!carouselApi || paused || heroFeaturedImages.length <= 1) return;
     const id = window.setInterval(() => {
-      carouselApi.scrollNext();
-    }, 4000);
+      if (!document.hidden) carouselApi.scrollNext();
+    }, 6000);
     return () => window.clearInterval(id);
-  }, [carouselApi, heroFeaturedImages.length]);
+  }, [carouselApi, heroFeaturedImages.length, paused]);
 
   // Update slide index (info carousel)
   useEffect(() => {
@@ -570,6 +579,7 @@ export default function HomePageClient({
     setInfoCurrentSlide(infoCarouselApi.selectedScrollSnap());
     const onSelect = () => setInfoCurrentSlide(infoCarouselApi.selectedScrollSnap());
     infoCarouselApi.on('select', onSelect);
+    return () => { infoCarouselApi.off('select', onSelect); };
   }, [infoCarouselApi]);
 
   // Auto-slide info carousel (disabled for performance)
@@ -946,6 +956,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
     <div className="min-h-screen flex flex-col bg-white overflow-x-hidden">
       <Header />
 
+      <h1 className="sr-only">Shop gadgets, watches, fashion and home appliances in Bangladesh at Spraxe</h1>
       {/* Hero */}
       <section className="pt-4 pb-4 md:pt-7 md:pb-6">
         <div className="w-full max-w-7xl mx-auto px-3 md:px-4">
@@ -999,6 +1010,10 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
 
                 {heroFeaturedImages.length > 1 ? (
                   <>
+                    <button type="button" onClick={() => setPaused(value => !value)}
+                      className="absolute bottom-2 right-2 z-10 rounded-full bg-black/70 px-3 py-2 text-xs font-medium text-white">
+                      {paused ? 'Play slides' : 'Pause slides'}
+                    </button>
                     <CarouselPrevious className="hidden md:flex left-2 bg-white/90 hover:bg-white border border-gray-200 shadow-sm text-gray-900 md:h-9 md:w-9" />
                     <CarouselNext className="hidden md:flex right-2 bg-white/90 hover:bg-white border border-gray-200 shadow-sm text-gray-900 md:h-9 md:w-9" />
                   </>
@@ -1020,7 +1035,10 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                 ) : null}
               </Carousel>
             ) : (
-              <div className="w-full h-[220px] md:h-[380px] flex items-center justify-center text-sm text-gray-500">No hero images</div>
+              <div className="bg-blue-950 px-6 py-12 text-center text-white">
+                <h2 className="mb-5 text-2xl font-bold">Explore Spraxe</h2>
+                <Link href="/products" className="inline-block rounded-full bg-white px-5 py-3 font-medium text-blue-950">Shop all products</Link>
+              </div>
             )}
           </div>
         </div>
@@ -1477,11 +1495,11 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-heading text-base md:text-2xl font-bold tracking-tight text-gray-900">
-                Featured Ad
+                Featured Products
               </h2>
               <p className="text-xs md:text-sm text-gray-600">Top picks selected by us</p>
             </div>
-            <Link href="/products">
+            <Link href="/featured">
               <Button variant="outline" size="sm" className="h-7 md:h-8 text-[11px] md:text-xs">
                 View All
               </Button>

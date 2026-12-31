@@ -67,6 +67,16 @@ export default function TrackOrderClient({
   const [result, setResult] = useState<TrackResult | null>(null);
 
   useEffect(() => {
+    if (showSuccessToast && initialOrderNumber && !initialContact) {
+      try {
+        const key = 'track-contact:' + initialOrderNumber;
+        const phone = sessionStorage.getItem(key);
+        if (phone) setContact(phone);
+        sessionStorage.removeItem(key);
+      } catch {
+        // Contact can also be entered manually.
+      }
+    }
     if (showSuccessToast) {
       toast({
         title: 'Order placed successfully',

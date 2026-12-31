@@ -13,7 +13,6 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import {
-  ArrowLeft,
   Package,
   Store,
   ShoppingBag,
@@ -43,7 +42,6 @@ type Stats = {
   customers: number;
   pendingOrders: number;
   unresolvedTickets: number;
-  pendingTickets: number;
 };
 
 type BestSeller = {
@@ -228,14 +226,19 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
     customers: 0,
     pendingOrders: 0,
     unresolvedTickets: 0,
-    pendingTickets: 0,
   });
 
   const [recentOrders, setRecentOrders] = useState<any[]>([]);
-  const [bestSellers, setBestSellers] = useState<BestSeller[]>([]);
+  const [sales, setSales] = useState<BestSeller[]>([]);
   const [bestMode, setBestMode] = useState<'units' | 'revenue'>('units');
+  const bestSellers = useMemo(
+    () => [...sales].sort((a, b) => b[bestMode] - a[bestMode]).slice(0, 8),
+    [sales, bestMode]
+  );
   const [revenueTotal, setRevenueTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [dashboardFailed, setDashboardFailed] = useState(false);
+  const [bestFailed, setBestFailed] = useState(false);
   const [loadingBest, setLoadingBest] = useState(true);
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
 
@@ -266,7 +269,7 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
     }
     fetchReviewsPanelData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, profile]);
+  }, [user?.id, authorized, reviewsOnly]);
 
   const fetchDashboardData = async () => {
     setLoading(true);
@@ -292,13 +295,16 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
 
       if (!isMountedRef.current) return;
 
+      const failed = [products, orders, customers, pendingOrders, openTickets, inProgressTickets, revenueDeliveredAgg]
+        .find(result => result.error);
+      if (failed) throw failed.error;
+
       setStats({
         products: products.count || 0,
         orders: orders.count || 0,
         customers: customers.count || 0,
         pendingOrders: pendingOrders.count || 0,
-        unresolvedTickets: openTickets.count || 0,
-        pendingTickets: inProgressTickets.count || 0,
+        unresolvedTickets: (openTickets.count ?? 0) + (inProgressTickets.count ?? 0),
       });
 
       const revenueDelivered =
@@ -325,9 +331,11 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
       if (roErr) throw roErr;
       if (!isMountedRef.current) return;
 
+      setDashboardFailed(false);
       setRecentOrders(recentOrdersData || []);
       setLastRefreshed(new Date());
     } catch (e: any) {
+      setDashboardFailed(true);
       console.error(e);
       toast({
         title: 'Dashboard load failed',
@@ -347,24 +355,11 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
       const since = new Date();
       since.setDate(since.getDate() - DAYS);
 
-      const { data: deliveredOrders, error: ordersErr } = await supabase
-        .from('orders')
-        .select('id')
-        .eq('status', 'delivered')
-        .gte('created_at', since.toISOString());
-
-      if (ordersErr) throw ordersErr;
-
-      const orderIds = (deliveredOrders || []).map((o: any) => o.id);
-
-      let itemsQuery = supabase
+      const { data: items, error: itemsErr } = await supabase
         .from('order_items')
-        .select('product_name, quantity, total_price, order_id, created_at')
-        .gte('created_at', since.toISOString());
-
-      if (orderIds.length > 0) itemsQuery = itemsQuery.in('order_id', orderIds);
-
-      const { data: items, error: itemsErr } = await itemsQuery;
+        .select('product_name, quantity, total_price, order_id, orders!inner(status, created_at)')
+        .eq('orders.status', 'delivered')
+        .gte('orders.created_at', since.toISOString());
       if (itemsErr) throw itemsErr;
 
       const map = new Map<string, { units: number; revenue: number; orders: Set<string> }>();
@@ -389,17 +384,15 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
           units: v.units,
           revenue: v.revenue,
           orders: v.orders.size,
-        }))
-        .sort((a, b) => (bestMode === 'units' ? b.units - a.units : b.revenue - a.revenue))
-        .slice(0, 8);
+        }));
 
       if (!isMountedRef.current) return;
 
-      setBestSellers(top);
-      setLastRefreshed(new Date());
+      setBestFailed(false);
+      setSales(top);
     } catch (e: any) {
       console.error('Best sellers error:', e);
-      if (isMountedRef.current) setBestSellers([]);
+      if (isMountedRef.current) setBestFailed(true);
     } finally {
       if (isMountedRef.current) setLoadingBest(false);
     }
@@ -660,12 +653,6 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, profile?.role]);
-
-  useEffect(() => {
-    if (!user || !authorized || reviewsOnly) return;
-    fetchBestSellers();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bestMode]);
 
   const adminName = profile?.full_name || user?.email?.split('@')[0] || 'Admin';
 
@@ -977,19 +964,22 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
               {lastRefreshed && <div className="text-xs text-gray-400 mt-1">Updated {timeAgo(lastRefreshed.toISOString())}</div>}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {/* Product Reviews button with unreplied count */}
               {reviewPanel}
-              <Link href="/admin">
-                <Button variant="outline" size="sm" type="button">
-                  <ArrowLeft className="w-4 h-4 mr-2" /> Back
-                </Button>
-              </Link>
+              <Button variant="outline" size="sm" disabled={loading || loadingBest}
+                onClick={() => { void fetchDashboardData(); void fetchBestSellers(); }}>
+                {loading || loadingBest ? 'Refreshing…' : 'Refresh dashboard'}
+              </Button>
               <Badge className="bg-blue-50 text-blue-900 border border-blue-100">Welcome, {adminName}</Badge>
             </div>
           </div>
 
-          {/* KPI grid */}
+          {loading ? <p role="status">Updating store totals…</p> : dashboardFailed ? (
+            <p role="alert" className="rounded-lg bg-amber-50 p-4 text-amber-950">
+              Store totals and recent orders are unavailable. Try Refresh dashboard.
+            </p>
+          ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
             <StatCard title="Products" value={stats.products} icon={<Package className="w-4 h-4" />} accent="blue" />
             <StatCard title="Orders" value={stats.orders} icon={<ShoppingBag className="w-4 h-4" />} accent="green" />
@@ -1016,6 +1006,7 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
             />
           </div>
 
+          )}
           {/* GRID: Best Sellers + Recent Orders */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
             {/* Best sellers */}
@@ -1055,7 +1046,7 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
                       <div key={i} className="h-12 bg-white rounded-md border animate-pulse" />
                     ))}
                   </div>
-                ) : bestSellers.length === 0 ? (
+                ) : bestFailed ? <p role="alert" className="p-6">Sales data unavailable. Try Refresh dashboard.</p> : bestSellers.length === 0 ? (
                   <div className="p-8 text-center text-gray-500">No sales data yet.</div>
                 ) : (
                   <div className="divide-y">
@@ -1130,7 +1121,7 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
                       <div key={i} className="h-12 bg-white rounded-md border animate-pulse" />
                     ))}
                   </div>
-                ) : recentOrders.length === 0 ? (
+                ) : dashboardFailed ? <p className="p-6">Recent orders unavailable.</p> : recentOrders.length === 0 ? (
                   <div className="text-center py-14 text-gray-500">No orders found.</div>
                 ) : (
                   <>

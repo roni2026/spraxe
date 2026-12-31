@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 export const metadata: Metadata = {
   title: 'Frequently Asked Questions',
   description:
-    'Answers about ordering from Spraxe Bangladesh — advance payment, delivery charges across Bangladesh, payment methods like bKash and Nagad, returns and replacements.',
+    'Answers about ordering from Spraxe Bangladesh — advance payment, delivery charges across Bangladesh, available payment methods, returns and replacements.',
   alternates: { canonical: '/faq' },
 };
 
@@ -26,7 +26,7 @@ const faqs = [
   },
   {
     question: 'What payment methods are accepted?',
-    answer: 'We accept secure online payment methods (Bkash, Nagad) and cash on delivery (if applicable).',
+    answer: 'Checkout shows the available payment options for your order, including cash on delivery where applicable. Only use the payment details displayed at checkout.',
   },
   {
     question: 'How much is the delivery charge?',
