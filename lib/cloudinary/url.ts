@@ -75,3 +75,15 @@ export function preloadImages(urls: string[], width = 828): void {
   if ((navigator as any).connection?.saveData) return;
   for (const raw of urls) if (raw) warm(buildCloudinaryUrl(raw, width));
 }
+
+// Match the product gallery's responsive request on hover or touch intent.
+// Only warm transformed CDN assets, never a potentially large raw upload.
+export const gallerySizes = '(max-width: 1024px) 100vw, 50vw';
+export const responsiveWidths = [96, 256, 512, 828, 1280, 1920];
+export function warmGalleryImage(src?: string) {
+  if (!src || typeof window === 'undefined' || (navigator as any).connection?.saveData) return;
+  if (!isCloudinaryUploadUrl(src) && !(isCloudinaryEnabled() && /^https?:\/\//.test(src))) return;
+  const image = new Image();
+  image.sizes = gallerySizes;
+  image.srcset = buildCloudinarySrcSet(src, responsiveWidths);
+}

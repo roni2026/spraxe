@@ -1,7 +1,6 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { supabase } from '@/lib/supabase/client';
 import { useAuth } from '@/lib/auth/auth-context';
 
 interface ProductLite {
@@ -127,6 +126,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const productIds = localRows.map((r) => r.product_id);
 
     // Fetch existing cart items for those products (single query)
+    const { supabase } = await import('@/lib/supabase/client');
     const { data: existingRows, error: existingErr } = await supabase
       .from('cart_items')
       .select('id, product_id, quantity, size')
@@ -220,6 +220,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
         const productIds = localRows.map((r) => r.product_id);
 
+        const { supabase } = await import('@/lib/supabase/client');
         const { data: products, error } = await supabase
           .from('products')
           .select('id, name, slug, price, images, stock_quantity, category_id, color_name, color_hex, size_chart, category:categories(name,slug)')
@@ -272,6 +273,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      const { supabase } = await import('@/lib/supabase/client');
       // Logged-in cart from DB
       const { data, error } = await supabase
         .from('cart_items')
@@ -388,6 +390,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Insert; if your DB has unique(user_id,product_id), upsert is safest
+    const { supabase } = await import('@/lib/supabase/client');
     const { error } = await supabase
       .from('cart_items')
       .upsert([{ user_id: user.id, product_id: pid, quantity: qtyToAdd, size }] as any, {
@@ -424,6 +427,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Logged-in: itemId is cart_items.id
+    const { supabase } = await import('@/lib/supabase/client');
     const { error } = await supabase.from('cart_items').update({ quantity: q }).eq('id', String(itemId));
     if (!error) await fetchCart();
   };
@@ -439,6 +443,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    const { supabase } = await import('@/lib/supabase/client');
     const { error } = await supabase.from('cart_items').update({ size: nextSize }).eq('id', String(itemId));
     if (!error) await fetchCart();
   };
@@ -454,6 +459,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Logged-in: itemId is cart_items.id
+    const { supabase } = await import('@/lib/supabase/client');
     const { error } = await supabase.from('cart_items').delete().eq('id', String(itemId));
     if (!error) await fetchCart();
   };
@@ -465,6 +471,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    const { supabase } = await import('@/lib/supabase/client');
     const { error } = await supabase.from('cart_items').delete().eq('user_id', user.id);
     if (!error) setItems([]);
   };

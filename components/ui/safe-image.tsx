@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Image, { type ImageProps } from 'next/image';
 import {
+  responsiveWidths,
   buildCloudinarySrcSet,
   buildCloudinaryUrl,
   isCloudinaryEnabled,
@@ -28,7 +29,7 @@ try {
 // Responsive widths for srcSet. Small set keeps HTML light while still covering
 // thumbnails → full-bleed product/hero images.
 const THUMBNAIL_WIDTHS = [128, 256, 384, 640];
-const CLOUDINARY_WIDTHS = [96, 256, 512, 828, 1280, 1920];
+
 
 function looksLikeHostPath(src: string): boolean {
   return /^[a-z0-9.-]+\.[a-z]{2,}(?:\/|$)/i.test(src);
@@ -150,7 +151,7 @@ export function SafeImage({
 
   const initialSrcSet = React.useMemo(() => {
     if (useCloudinary && !isData && isRemoteUrl(normalized)) {
-      return buildCloudinarySrcSet(normalized, thumbnail ? THUMBNAIL_WIDTHS : CLOUDINARY_WIDTHS);
+      return buildCloudinarySrcSet(normalized, thumbnail ? THUMBNAIL_WIDTHS : responsiveWidths);
     }
     return undefined;
   }, [useCloudinary, isData, normalized, thumbnail]);
@@ -225,8 +226,8 @@ export function SafeImage({
       decoding={decoding ?? 'async'}
       fetchPriority={priority ? 'high' : fetchPriority}
       referrerPolicy="no-referrer"
-      width={!fill ? width : undefined}
-      height={!fill ? height : undefined}
+      width={width}
+      height={height}
       {...imgRest}
       onError={handleError}
       className={fill ? `absolute inset-0 h-full w-full ${className ?? ''}` : className}

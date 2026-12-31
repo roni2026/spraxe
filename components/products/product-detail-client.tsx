@@ -27,7 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SafeImage } from '@/components/ui/safe-image';
-import { preloadImages } from '@/lib/cloudinary/url';
+import { gallerySizes, preloadImages } from '@/lib/cloudinary/url';
 import { DEFAULT_SIZE_OPTIONS, parseSizeChart } from '@/lib/utils/size-chart';
 
 import {
@@ -346,7 +346,7 @@ function ProductCard({
   return (
     <Card className="hover:shadow-md transition group">
       <CardContent className="p-0">
-        <Link href={`/products/${p.slug}`} prefetch={false} className="block aspect-square bg-gray-100 rounded-t-xl overflow-hidden relative" aria-label={`View ${p.name}`}>
+        <Link href={`/products/${p.slug}`} prefetch={true} className="block aspect-square bg-gray-100 rounded-t-xl overflow-hidden relative" aria-label={`View ${p.name}`}>
           {pct > 0 && (
             <div className="absolute top-2 left-2 bg-green-600 text-white text-[10px] px-2 py-0.5 rounded font-bold uppercase z-10">
               {pct}{t("% OFF")}
@@ -1751,7 +1751,7 @@ export default function ProductDetailClient({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* Gallery */}
-            <section className="lg:col-span-7 space-y-2 sm:space-y-4">
+            <section className="contents lg:block lg:col-span-7 lg:space-y-4">
               <div className={isFashionLayout ? 'bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden' : 'bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden'}>
                 <div
                     className={`relative aspect-square overflow-hidden ${isFashionLayout ? 'bg-gray-100' : 'bg-gray-50'}`}
@@ -1776,7 +1776,7 @@ export default function ProductDetailClient({
                       src={imgs[activeImage] || imgs[0]}
                       alt={product.name}
                       fill
-                      sizes="(max-width: 1024px) 100vw, 50vw"
+                      sizes={gallerySizes}
                       priority
                       decoding="async"
                       className={`object-contain transition-transform cursor-zoom-in ${zoomed ? 'scale-150' : 'scale-100'}`}
@@ -1899,14 +1899,16 @@ export default function ProductDetailClient({
                 )}
               </div>
 
-              <div className="hidden lg:block space-y-2 sm:space-y-4">
-                {trustChipsEl}
+              {/* Share a single tab set. Place it after the buy box on phones. */}
+              <div className="order-3 min-w-0 space-y-2 sm:space-y-4">
+                <div className="hidden lg:block">{trustChipsEl}</div>
                 {detailsTabsEl}
+                <ShoppingBenefitsCard className="lg:hidden" />
               </div>
             </section>
 
             {/* Sticky buy box */}
-            <aside className="lg:col-span-5">
+            <aside className="order-2 min-w-0 lg:col-span-5">
               <div className="lg:sticky lg:top-24 space-y-2 sm:space-y-4">
                 <div className={isFashionLayout ? 'bg-white border border-gray-200 rounded-xl shadow-sm p-3 sm:p-5' : 'bg-white border border-gray-100 rounded-2xl shadow-sm p-3 sm:p-5'}>
                   {/* Status pills */}
@@ -2152,12 +2154,6 @@ export default function ProductDetailClient({
                 <ShoppingBenefitsCard className="hidden lg:block" />
               </div>
             </aside>
-          </div>
-
-          {/* Mobile: show description/specs first, then shopping benefits */}
-          <div className="lg:hidden mt-6 space-y-2 sm:space-y-4">
-            {detailsTabsEl}
-            <ShoppingBenefitsCard />
           </div>
 
           <div className="mt-10 space-y-10">

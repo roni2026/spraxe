@@ -370,7 +370,7 @@ export function Header() {
               <Mail className="h-4 w-4" />
               spraxecare@gmail.com
             </a>
-            <Link href="/track-order" className="hover:text-white transition">
+            <Link href="/track-order" prefetch={false} className="hover:text-white transition">
               {t("Track order")}
             </Link>
           </div>
@@ -449,7 +449,7 @@ export function Header() {
             <div className="flex items-center gap-1 flex-shrink-0">
               <LocaleToggle />
               {/* Wishlist */}
-              <Link href="/wishlist" className="hidden md:block">
+              <Link href="/wishlist" prefetch={false} className="hidden md:block">
                 <Button variant="ghost" size="sm" className="relative gap-2 rounded-xl text-white hover:bg-white/10" aria-label={t("Wishlist")}>
                   <Heart className="h-5 w-5 text-white" />
                   <span className="hidden sm:inline font-semibold text-white">{t("Wishlist")}</span>
@@ -464,14 +464,14 @@ export function Header() {
               </Link>
 
               {/* Track order icon (mobile only - search is in bottom nav) */}
-              <Link href="/track-order" className="md:hidden">
+              <Link href="/track-order" prefetch={false} className="md:hidden">
                 <Button variant="ghost" size="icon" className="rounded-xl text-white hover:bg-white/10" aria-label={t("Track order")}>
                   <PackageSearch className="h-5 w-5 text-white" />
                 </Button>
               </Link>
 
               {/* Cart */}
-              <Link href="/cart" className="hidden md:block">
+              <Link href="/cart" prefetch={false} className="hidden md:block">
                 <Button variant="ghost" size="sm" className="relative gap-2 rounded-xl text-white hover:bg-white/10">
                   <ShoppingCart className="h-5 w-5 text-white" />
                   <span className="hidden sm:inline font-semibold text-white">{t("Cart")}</span>
@@ -669,7 +669,7 @@ export function Header() {
       {/* Mobile bottom navigation bar — mobile only (hidden on desktop/tablet ≥ md) */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#0F48A2] border-t border-white/10 shadow-[0_-2px_10px_rgba(0,0,0,0.08)]" style={{ touchAction: 'manipulation' }}>
         <div className="flex items-center justify-around h-16 px-1 pb-1">
-          <Link href="/" prefetch className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full rounded-lg active:bg-white/10 transition-colors touch-manipulation focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent]">
+          <Link href="/" prefetch={false} className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full rounded-lg active:bg-white/10 transition-colors touch-manipulation focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent]">
             <Home className="h-5 w-5 text-white" />
             <span className="text-[11px] font-medium text-white/90">{t("Home")}</span>
           </Link>
@@ -681,7 +681,7 @@ export function Header() {
             <Search className="h-5 w-5 text-white" />
             <span className="text-[11px] font-medium text-white/90">{t("Search")}</span>
           </button>
-          <Link href="/cart" prefetch className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full relative rounded-lg active:bg-white/10 transition-colors touch-manipulation focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent]">
+          <Link href="/cart" prefetch={false} className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full relative rounded-lg active:bg-white/10 transition-colors touch-manipulation focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent]">
             <ShoppingCart className="h-5 w-5 text-white" />
             <span className="text-[11px] font-medium text-white/90">{t("Cart")}</span>
             {itemCount > 0 && (
@@ -692,7 +692,7 @@ export function Header() {
               </span>
             )}
           </Link>
-          <Link href="/wishlist" prefetch className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full relative rounded-lg active:bg-white/10 transition-colors touch-manipulation focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent]">
+          <Link href="/wishlist" prefetch={false} className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full relative rounded-lg active:bg-white/10 transition-colors touch-manipulation focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent]">
             <Heart className="h-5 w-5 text-white" />
             <span className="text-[11px] font-medium text-white/90">{t("Wishlist")}</span>
             {wishlistCount > 0 && (
@@ -703,7 +703,7 @@ export function Header() {
               </span>
             )}
           </Link>
-          <Link href={user ? '/dashboard' : '/login'} prefetch className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full rounded-lg active:bg-white/10 transition-colors touch-manipulation focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent]">
+          <Link href={user ? '/dashboard' : '/login'} prefetch={false} className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full rounded-lg active:bg-white/10 transition-colors touch-manipulation focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent]">
             <User className="h-5 w-5 text-white" />
             <span className="text-[11px] font-medium text-white/90">{t("Account")}</span>
           </Link>

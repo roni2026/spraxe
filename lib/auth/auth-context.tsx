@@ -3,7 +3,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { panelAccess } from '@/lib/auth/panel-access';
-import { supabase } from '@/lib/supabase/client';
 import { Profile } from '@/lib/supabase/types';
 
 interface AuthContextType {
@@ -42,6 +41,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let version = 0;
     async function refresh() {
       const request = ++version;
+      const { supabase } = await import('@/lib/supabase/client');
       const access = await panelAccess(supabase, id);
       if (active && request === version) {
         setAccess({ id, ...access });
@@ -58,6 +58,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id]);
 
   const fetchProfile = async (userId: string) => {
+    const { supabase } = await import('@/lib/supabase/client');
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
@@ -98,33 +99,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }: { data: { session: Session | null } }) => {
-      const session = data.session;
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchProfile(session.user.id);
-      }
-      setLoading(false);
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
-      (async () => {
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          await fetchProfile(session.user.id);
-        } else {
-          setProfile(null);
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    // INITIAL_SESSION also covers returning customers. Subscribe immediately
+    // after hydration without loading the SDK in the first render bundle.
+    void import('@/lib/supabase/client').then(({ supabase }) => {
+      if (!active) return;
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(
+        (_event: AuthChangeEvent, session: Session | null) => {
+          if (!active) return;
+          setUser(session?.user ?? null);
+          if (session?.user) void fetchProfile(session.user.id);
+          else setProfile(null);
+          setLoading(false);
         }
-        setLoading(false);
-      })();
+      );
+      unsubscribe = () => subscription.unsubscribe();
+    }).catch(() => {
+      if (active) setLoading(false);
     });
-
-    return () => subscription.unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
   }, []);
 
   const signOut = async () => {
+    const { supabase } = await import('@/lib/supabase/client');
     await supabase.auth.signOut();
     setUser(null);
     setProfile(null);

@@ -4,7 +4,6 @@ import { useLocale } from '@/components/locale-provider';
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase/client';
 import { useCart } from '@/lib/cart/cart-context';
 import { SafeImage } from '@/components/ui/safe-image';
 import { Button } from '@/components/ui/button';
@@ -47,6 +46,7 @@ export function StockAlerts() {
     async function check() {
       const ids = watches();
       if (!ids.length) return;
+      const { supabase } = await import('@/lib/supabase/client');
       const {data} = await supabase.from('products').select('id,name,slug').in('id', ids)
         .eq('is_active',true).eq('approval_status','approved').gt('stock_quantity',0);
       if (active) setRows(data || []);
@@ -71,9 +71,9 @@ export function StockAlerts() {
 export function ShoppingLinks() {
   const { t } = useLocale();
   return <nav aria-label={t("Shopping help")} className="mx-auto flex w-full max-w-7xl justify-around gap-2 px-3 pb-4 text-center text-xs text-blue-950 md:text-sm">
-    <Link href="/faq" className="flex flex-col items-center gap-1 hover:underline sm:flex-row"><Truck size={18}/>{t("Delivery & payment")}</Link>
-    <Link href="/returns" className="flex flex-col items-center gap-1 hover:underline sm:flex-row"><RefreshCw size={18}/>{t("Returns policy")}</Link>
-    <Link href="/track-order" className="flex flex-col items-center gap-1 hover:underline sm:flex-row"><PackageCheck size={18}/>{t("Track order")}</Link>
+    <Link href="/faq" prefetch={false} className="flex flex-col items-center gap-1 hover:underline sm:flex-row"><Truck size={18}/>{t("Delivery & payment")}</Link>
+    <Link href="/returns" prefetch={false} className="flex flex-col items-center gap-1 hover:underline sm:flex-row"><RefreshCw size={18}/>{t("Returns policy")}</Link>
+    <Link href="/track-order" prefetch={false} className="flex flex-col items-center gap-1 hover:underline sm:flex-row"><PackageCheck size={18}/>{t("Track order")}</Link>
   </nav>;
 }
 
@@ -88,6 +88,7 @@ export function Together({product}: {product: Pair}) {
   useEffect(()=>{
     let active=true;
     async function load(){
+      const { supabase } = await import('@/lib/supabase/client');
       const { data: ids } = await supabase.rpc('storefront_pairs',{product:product.id});
       if (!active || !ids?.length) return;
       const {data} = await supabase.from('products').select('id,name,slug,images,price')

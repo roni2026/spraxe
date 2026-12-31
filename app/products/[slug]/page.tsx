@@ -76,17 +76,19 @@ export async function generateStaticParams() {
   const supabase = tryCreateSupabase();
   if (!supabase) return [];
   try {
-    const { data } = await supabase
-      .from('products')
-      .select('slug')
-      .eq('is_active', true)
-      .eq('approval_status', 'approved')
-      .order('total_sales', { ascending: false })
-      .limit(24);
-    return (data || [])
-      .map((p: { slug?: string | null }) => p.slug)
-      .filter((s: string | null | undefined): s is string => !!s)
-      .map((slug: string) => ({ slug }));
+    // Include products shoppers can open directly from the homepage.
+    const approved = () => supabase.from('products').select('slug')
+      .eq('is_active', true).eq('approval_status', 'approved');
+    const groups = await Promise.all([
+      approved().order('total_sales', { ascending: false }).limit(24),
+      approved().is('color_name', null).order('created_at', { ascending: false }).limit(16),
+      approved().is('color_name', null).eq('is_featured', true).limit(12),
+    ]);
+    const slugs = new Set<string>();
+    for (const group of groups) {
+      for (const row of group.data || []) if (row.slug) slugs.add(row.slug);
+    }
+    return Array.from(slugs, slug => ({ slug }));
   } catch {
     return [];
   }
@@ -123,7 +125,6 @@ async function fetchCategoryChainUncached(categoryId: string): Promise<CategoryR
 
 async function fetchRelatedProductsUncached(
   categoryId: string | null,
-  excludeProductId: string
 ): Promise<RelatedProductRow[]> {
   if (!categoryId) return [];
   const supabase = tryCreateSupabase();
@@ -134,9 +135,8 @@ async function fetchRelatedProductsUncached(
     .eq('is_active', true)
     .eq('approval_status', 'approved')
     .eq('category_id', categoryId)
-    .neq('id', excludeProductId)
     .order('created_at', { ascending: false })
-    .limit(10);
+    .limit(11);
   return (res.data || []) as RelatedProductRow[];
 }
 
@@ -144,7 +144,7 @@ const fetchProduct = cache(unstable_cache(fetchProductUncached, ['product-by-slu
 const fetchCategoryChain = unstable_cache(fetchCategoryChainUncached, ['category-chain-v3'], {
   revalidate: 300,
 });
-const fetchRelatedProducts = unstable_cache(fetchRelatedProductsUncached, ['related-products-v3'], {
+const fetchRelatedProducts = unstable_cache(fetchRelatedProductsUncached, ['related-by-category-v4'], {
   revalidate: 300,
 });
 
@@ -207,7 +207,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
 
     const [categoryChain, related] = await Promise.all([
       product.category_id ? fetchCategoryChain(product.category_id) : Promise.resolve([] as CategoryRow[]),
-      fetchRelatedProducts(product.category_id, product.id),
+      fetchRelatedProducts(product.category_id),
     ]);
 
     const url = `${getSiteUrl()}/products/${product.slug}`;
@@ -278,7 +278,7 @@ export default async function ProductPage({ params }: { params: { slug: string }
           params={params}
           initialProduct={product as any}
           initialCategoryChain={categoryChain as any}
-          initialRelated={related as any}
+          initialRelated={related.filter(item => item.id !== product.id).slice(0, 10) as any}
         />
       </>
     );

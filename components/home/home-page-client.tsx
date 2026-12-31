@@ -1,6 +1,7 @@
 
 'use client';
 
+import { warmGalleryImage } from '@/lib/cloudinary/url';
 import { useLocale } from '@/components/locale-provider';
 
 import { Spotlight, ShoppingLinks, StockAlerts } from './shopping-tools';
@@ -128,7 +129,6 @@ function getFeaturedImageSrc(img: any, isMobile: boolean): string {
   return '';
 }
 // Trust badges are intentionally not shown on the homepage.
-import { supabase } from '@/lib/supabase/client';
 import { useWishlist } from '@/lib/wishlist/wishlist-context';
 import { Product, Category } from '@/lib/supabase/types';
 import { dedupeByColorGroup } from '@/lib/utils/product-dedupe';
@@ -292,6 +292,7 @@ export default function HomePageClient({
       setRecentlyViewedLoading(true);
       // The recently viewed list stores group ids (color_group_id) when available.
       // For backward compatibility, it may contain product ids too.
+      const { supabase } = await import('@/lib/supabase/client');
       const baseQuery = () => supabase
         .from('products')
         .select(
@@ -330,6 +331,7 @@ export default function HomePageClient({
   useEffect(() => {
     if (hasInitial) return;
     const fetchData = async () => {
+      const { supabase } = await import('@/lib/supabase/client');
       setLoading(true);
 
       // Fetch: Featured products, Categories, Featured images
@@ -503,6 +505,7 @@ export default function HomePageClient({
     try {
       // Include child categories when a parent category is clicked.
       // Homepage only receives a curated category list, so we fetch children on demand.
+      const { supabase } = await import('@/lib/supabase/client');
       const { data: childCats, error: childErr } = await supabase
         .from('categories')
         .select('id')
@@ -608,10 +611,10 @@ export default function HomePageClient({
     if (!ids.length || snapshot.hidden?.includes('recommended')) return;
     let active = true;
     const seen = new Set(recentlyViewed.map(p => p.color_group_id || p.id));
-    void supabase.from('products')
+    void import('@/lib/supabase/client').then(({ supabase }) => supabase.from('products')
       .select('id,name,slug,category_id,price,retail_price,images,stock_quantity,color_group_id')
       .in('category_id', ids).eq('is_active', true).eq('approval_status','approved')
-      .is('color_name', null).gt('stock_quantity',0).order('total_sales',{ascending:false}).limit(24)
+      .is('color_name', null).gt('stock_quantity',0).order('total_sales',{ascending:false}).limit(24))
       .then(({data}: {data: Product[] | null}) => {
         if (active && data) setRecommended(data.filter(p => !seen.has(p.color_group_id || p.id)).slice(0,8) as Product[]);
       });
@@ -630,12 +633,12 @@ export default function HomePageClient({
 
   return (
     <div className="min-h-screen flex flex-col bg-white overflow-x-hidden">
-      <Header />
+      <Suspense fallback={null}><Header /></Suspense>
 
       <main>
       <h1 className="sr-only">Shop gadgets, watches, fashion and home appliances in Bangladesh at Spraxe</h1>
       {/* Hero */}
-      <Offers heroFeaturedImages={heroFeaturedImages} loading={loading} />
+      <Suspense fallback={null}><Offers heroFeaturedImages={heroFeaturedImages} loading={loading} /></Suspense>
 
       <ShoppingLinks />
       <StockAlerts />
@@ -663,7 +666,7 @@ export default function HomePageClient({
                   <X className="h-4 w-4 mr-1.5" />
                   {t("Clear")}
                 </Button>
-                <Link href="/products" className="hidden md:inline text-sm font-medium text-blue-700 hover:underline">
+                <Link href="/products" prefetch={false} className="hidden md:inline text-sm font-medium text-blue-700 hover:underline">
                   {t("Continue shopping")}
                 </Link>
               </div>
@@ -703,7 +706,7 @@ export default function HomePageClient({
               <p className="mt-0.5 text-xs md:text-sm text-gray-500">{t("Browse our most popular collections")}</p>
             </div>
             <Link
-              href="/products"
+              href="/products" prefetch={false}
               className="inline-flex items-center gap-0.5 text-xs md:text-sm font-semibold text-blue-900 hover:text-blue-700 shrink-0"
             >
               {t("See all")} <ChevronRight className="h-3.5 w-3.5 md:h-4 md:w-4" />
@@ -896,7 +899,7 @@ export default function HomePageClient({
               </h2>
               <p className="text-xs md:text-sm text-gray-600">{t("Freshly added products")}</p>
             </div>
-            <Link href="/products">
+            <Link href="/products" prefetch={false}>
               <Button variant="outline" size="sm" className="h-7 md:h-8 text-[11px] md:text-xs">
                 {t("View All")}
               </Button>
@@ -951,7 +954,7 @@ export default function HomePageClient({
               </h2>
               <p className="text-xs md:text-sm text-gray-600">{t("Based on real order quantities")}</p>
             </div>
-            <Link href="/products">
+            <Link href="/products" prefetch={false}>
               <Button variant="outline" size="sm" className="h-7 md:h-8 text-[11px] md:text-xs">
                 {t("View All")}
               </Button>
@@ -1087,7 +1090,7 @@ export default function HomePageClient({
       {/* Info section: 2 paragraphs + image carousel, then 3 paragraphs below */}
       <Suspense fallback={null}><StoreInfo infoCarouselImages={infoCarouselImages} /></Suspense>
       </main>
-      <Footer />
+      <Suspense fallback={null}><Footer /></Suspense>
     </div>
   );
 }
@@ -1107,7 +1110,9 @@ const ProductTile = memo(function ProductTile({ product, soldCount }: { product:
         <CardContent className="p-0 flex flex-col h-full">
           <div className="relative">
           <Link
-            href={`/products/${product.slug}`} prefetch={false}
+            href={`/products/${product.slug}`} prefetch={true}
+            onMouseEnter={() => warmGalleryImage(imgs?.[0])}
+            onPointerDown={() => warmGalleryImage(imgs?.[0])}
             className="relative aspect-square bg-gray-50 overflow-hidden block"
           >
             {imgs?.[0] ? (
@@ -1278,6 +1283,8 @@ const Offers = memo(function Offers({ heroFeaturedImages, loading }: { heroFeatu
                           <SafeImage
                             src={src}
                             mobileSrc={mobile || undefined}
+                            width={bundled ? 1400 : item.image_width || undefined}
+                            height={bundled ? 428 : item.image_height || undefined}
                             alt={String(item?.title || (bundled ? 'Shop watches' : 'Featured'))}
                             fill
                             sizes="(max-width: 1279px) calc(100vw - 26px), 1246px"
@@ -1341,7 +1348,7 @@ const Offers = memo(function Offers({ heroFeaturedImages, loading }: { heroFeatu
             ) : (
               <div className="bg-blue-950 px-6 py-12 text-center text-white">
                 <h2 className="mb-5 text-2xl font-bold">{t("Explore Spraxe")}</h2>
-                <Link href="/products" className="inline-block rounded-full bg-white px-5 py-3 font-medium text-blue-950">{t("Shop all products")}</Link>
+                <Link href="/products" prefetch={false} className="inline-block rounded-full bg-white px-5 py-3 font-medium text-blue-950">{t("Shop all products")}</Link>
               </div>
             )}
           </div>

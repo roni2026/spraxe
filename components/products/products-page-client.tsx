@@ -1,5 +1,6 @@
 'use client';
 
+import { warmGalleryImage } from '@/lib/cloudinary/url';
 import { useLocale } from '@/components/locale-provider';
 
 type CategoryLite = Pick<
@@ -1283,7 +1284,9 @@ const { toast } = useToast();
                               )}
 
                               <Link
-                                href={`/products/${product.slug}`} prefetch={false}
+                                href={`/products/${product.slug}`} prefetch={true}
+                                onMouseEnter={() => warmGalleryImage(primaryImage)}
+                                onPointerDown={() => warmGalleryImage(primaryImage)}
                                 className="absolute inset-0 block"
                                 aria-label={`View ${product.name}`}
                               >
@@ -1365,7 +1368,9 @@ const { toast } = useToast();
                           <CardContent className="p-3 flex gap-3">
                             <div className="h-20 w-20 rounded-lg bg-gray-100 overflow-hidden flex-shrink-0 relative">
                               <Link
-                                href={`/products/${product.slug}`} prefetch={false}
+                                href={`/products/${product.slug}`} prefetch={true}
+                                onMouseEnter={() => warmGalleryImage(primaryImage)}
+                                onPointerDown={() => warmGalleryImage(primaryImage)}
                                 className="absolute inset-0 block"
                                 aria-label={`View ${product.name}`}
                               >
