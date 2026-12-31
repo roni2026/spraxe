@@ -7,9 +7,8 @@ import { Spotlight, ShoppingLinks, StockAlerts } from './shopping-tools';
 import { sectionOrder, type Snapshot } from './storefront';
 import { titleBrand } from '@/lib/catalog-brands';
 import { categorySlug } from '@/lib/seo/categories';
-import { useEffect, useMemo, useState, useCallback, useRef, ReactNode } from 'react';
+import { memo, useEffect, useMemo, useState, useCallback, useRef, ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { SafeImage } from '@/components/ui/safe-image';
 
 
@@ -129,20 +128,17 @@ function getFeaturedImageSrc(img: any, isMobile: boolean): string {
 }
 // Trust badges are intentionally not shown on the homepage.
 import { supabase } from '@/lib/supabase/client';
-import { useCart } from '@/lib/cart/cart-context';
 import { useWishlist } from '@/lib/wishlist/wishlist-context';
 import { Product, Category } from '@/lib/supabase/types';
 import { dedupeByColorGroup } from '@/lib/utils/product-dedupe';
-import { parseSizeChart } from '@/lib/utils/size-chart';
 import { Header } from '@/components/layout/header';
 import { Footer } from '@/components/layout/footer';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useToast } from '@/hooks/use-toast';
-import { Package, ChevronRight, Sparkles, TrendingUp, Heart, X, CreditCard } from 'lucide-react';
+import { toast } from '@/hooks/use-toast';
+import { Package, ChevronRight, Sparkles, TrendingUp, Heart, X } from 'lucide-react';
 import {
   Carousel,
   CarouselContent,
@@ -191,71 +187,37 @@ function getRetail(p: any): number {
   return Number.isFinite(v) ? v : 0;
 }
 
+const amount = new Intl.NumberFormat('en-BD', { maximumFractionDigits: 0 });
 function moneyBDT(n: number) {
-  return `৳${(n || 0).toLocaleString('en-BD', { maximumFractionDigits: 0 })}`;
+  return '৳' + amount.format(n || 0);
 }
 
-const isClothingCategory = (name?: string | null, slug?: string | null) => {
-  const hay = `${name || ''} ${slug || ''}`.toLowerCase();
-  const isGender = /\b(men|mens|man|mans|women|womens|woman|female|male)\b/i.test(hay);
-  const isClothing = /\b(cloth|clothing|apparel|fashion|wear)\b/i.test(hay);
-  return isGender && isClothing;
-};
-
-type CheckoutVariantProduct = Product & {
-  retail_price?: number | null;
-};
-
-
-function chunkArray<T>(arr: T[], size: number): T[][] {
-  const out: T[][] = [];
-  if (!Array.isArray(arr) || size <= 0) return out;
-  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
-  return out;
+// Keep one set of product links for all screen sizes. The browser handles
+// horizontal scrolling and snap points without measuring every product.
+function ProductRail({ children, grid = false }: { children: ReactNode[]; grid?: boolean }) {
+  const track = useRef<HTMLDivElement>(null);
+  function move(direction: number) {
+    const el = track.current;
+    if (!el) return;
+    const end = el.scrollWidth - el.clientWidth;
+    const left = direction > 0 && el.scrollLeft >= end - 2 ? 0 :
+      direction < 0 && el.scrollLeft < 2 ? end : el.scrollLeft + direction * el.clientWidth;
+    el.scrollTo({ left, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  return <div className="relative">
+    <div ref={track} className={`grid grid-flow-col grid-rows-2 auto-cols-[calc((100%_-_1rem)/3)] gap-2 overflow-x-auto snap-x snap-mandatory py-1 [scrollbar-width:none] md:gap-3 md:grid-rows-1 ${grid
+      ? 'md:grid-flow-row md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 md:overflow-visible'
+      : 'md:auto-cols-[30%] lg:auto-cols-[20%] xl:auto-cols-[16%] 2xl:auto-cols-[14%]'}`}>
+      {children.map((card, i) => <div className="min-w-0 snap-start" key={i}>{card}</div>)}
+    </div>
+    {[-1,1].map(direction => <button key={direction} type="button"
+      aria-label={direction < 0 ? 'Previous products' : 'Next products'}
+      onClick={() => move(direction)}
+      className={`absolute top-1/2 z-10 -translate-y-1/2 items-center justify-center rounded-full border bg-white p-2 text-slate-900 shadow-sm ${direction < 0 ? '-left-2 rotate-180' : '-right-2'} ${children.length > 6 ? 'flex' : 'hidden'} ${grid ? 'md:hidden' : children.length > 3 ? 'md:flex' : 'md:hidden'}`}>
+      <ChevronRight className="h-5 w-5" />
+    </button>)}
+  </div>;
 }
-
-function MobileGridCarousel<T extends { id: string | number }>({
-  items,
-  renderItem,
-  perPage = 6,
-  cols = 3,
-}: {
-  items: T[];
-  renderItem: (item: T) => ReactNode;
-  perPage?: number;
-  cols?: 2 | 3 | 4;
-}) {
-  const pages = useMemo(() => chunkArray(items, perPage), [items, perPage]);
-
-  if (!items || items.length === 0) return null;
-
-  const colsClass = cols === 4 ? 'grid-cols-4' : cols === 3 ? 'grid-cols-3' : 'grid-cols-2';
-
-  return (
-    <Carousel opts={{ align: 'start', loop: pages.length > 1 }} className="w-full md:hidden">
-      <CarouselContent className="-ml-2">
-        {pages.map((page, idx) => (
-          <CarouselItem key={idx} className="pl-2 basis-full">
-            <div className={`grid ${colsClass} gap-2`}>
-              {page.map((it) => (
-                <div key={it.id}>{renderItem(it)}</div>
-              ))}
-            </div>
-          </CarouselItem>
-        ))}
-      </CarouselContent>
-
-      {/* Mobile nav arrows (visible on white bg) */}
-      {pages.length > 1 ? (
-        <>
-          <CarouselPrevious className="left-1.5 bg-white hover:bg-white border border-gray-300 shadow-md text-gray-900 h-9 w-9" />
-          <CarouselNext className="right-1.5 bg-white hover:bg-white border border-gray-300 shadow-md text-gray-900 h-9 w-9" />
-        </>
-      ) : null}
-    </Carousel>
-  );
-}
-
 
 type HomePageClientProps = {
   snapshot?: Snapshot;
@@ -279,10 +241,6 @@ export default function HomePageClient({
   initialHomeMidBanner = null,
 }: HomePageClientProps) {
   const { t } = useLocale();
-  const router = useRouter();
-  const { addToCart } = useCart();
-  const { toggle: toggleWishlistId, isInWishlist } = useWishlist();
-  const { toast } = useToast();
 
   const expandedSectionRef = useRef<HTMLDivElement | null>(null);
 
@@ -382,23 +340,6 @@ export default function HomePageClient({
   const [infoCarouselApi, setInfoCarouselApi] = useState<CarouselApi>();
   const [infoCurrentSlide, setInfoCurrentSlide] = useState(0);
 
-  // Used for choosing mobile/desktop-specific images when both are provided.
-  const [isMobileViewport, setIsMobileViewport] = useState(false);
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(max-width: 767px)');
-    const update = () => setIsMobileViewport(!!mq.matches);
-    update();
-    // Safari < 14 fallback
-    // eslint-disable-next-line deprecation/deprecation
-    mq.addEventListener ? mq.addEventListener('change', update) : mq.addListener(update);
-    return () => {
-      // eslint-disable-next-line deprecation/deprecation
-      mq.removeEventListener ? mq.removeEventListener('change', update) : mq.removeListener(update);
-    };
-  }, []);
-
-  const sortedCategoryIds = useMemo(() => categories.map((c) => c.id), [categories]);
 
   // Fallback client fetch (only if server didn't provide initial props)
   useEffect(() => {
@@ -565,6 +506,15 @@ export default function HomePageClient({
     return () => { carouselApi.off('select', onSelect); };
   }, [carouselApi]);
 
+  // The first slide is discoverable in server HTML. Avoid competing downloads
+  // from offscreen slides until the page has loaded or the user interacts.
+  const [warmSlides, setWarmSlides] = useState(false);
+  useEffect(() => {
+    const ready = () => setWarmSlides(true);
+    if (document.readyState === 'complete') ready();
+    else window.addEventListener('load', ready, { once: true });
+    return () => window.removeEventListener('load', ready);
+  }, []);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -575,12 +525,12 @@ export default function HomePageClient({
   }, []);
 
   useEffect(() => {
-    if (!carouselApi || paused || heroFeaturedImages.length <= 1) return;
+    if (!carouselApi || !warmSlides || paused || heroFeaturedImages.length <= 1) return;
     const id = window.setInterval(() => {
       if (!document.hidden) carouselApi.scrollNext();
     }, 6000);
     return () => window.clearInterval(id);
-  }, [carouselApi, heroFeaturedImages.length, paused]);
+  }, [carouselApi, heroFeaturedImages.length, paused, warmSlides]);
 
   // Update slide index (info carousel)
   useEffect(() => {
@@ -590,124 +540,6 @@ export default function HomePageClient({
     infoCarouselApi.on('select', onSelect);
     return () => { infoCarouselApi.off('select', onSelect); };
   }, [infoCarouselApi]);
-
-  // Auto-slide info carousel (disabled for performance)
-  useEffect(() => {
-    // Disabled to reduce background work and improve smoothness.
-  }, [infoCarouselApi, infoCarouselImages?.length]);
-
-  const handleBuyNow = async (productOrId: Product | string) => {
-    const productId = String(typeof productOrId === 'string' ? productOrId : (productOrId as any)?.id || '').trim();
-    let picked: CheckoutVariantProduct | null =
-      typeof productOrId === 'string'
-        ? ((products.find((x) => x.id === productId) || newArrivals.find((x) => x.id === productId)) as CheckoutVariantProduct | undefined) || null
-        : (productOrId as CheckoutVariantProduct);
-
-    if (!picked && productId) {
-      const { data } = await supabase
-        .from('products')
-        .select('id,name,slug,images,price,retail_price,stock_quantity,color_group_id,color_name,color_hex,size_chart,category_id')
-        .eq('id', productId)
-        .maybeSingle();
-      picked = (data as CheckoutVariantProduct | null) || null;
-    }
-
-    if (!picked) {
-      toast({ title: t("Product unavailable"), description: t("Please refresh and try again."), variant: 'destructive' });
-      return;
-    }
-
-    const pickedProduct = picked;
-
-    setBuyNowLoading(true);
-    setBuyNowSelection(null);
-    setBuyNowOpen(true);
-
-    try {
-      const groupId = String((pickedProduct as any).color_group_id || '').trim();
-      const categoryName = categories.find((c) => c.id === pickedProduct.category_id)?.name || null;
-      const hasColorGroup = !!groupId;
-
-      let variants: CheckoutVariantProduct[] = [pickedProduct as CheckoutVariantProduct];
-      if (hasColorGroup) {
-        const { data, error } = await supabase
-          .from('products')
-          .select('id,name,slug,images,price,retail_price,stock_quantity,color_group_id,color_name,color_hex,size_chart,category_id')
-          .eq('is_active', true)
-          .eq('color_group_id', groupId)
-          .order('created_at', { ascending: true });
-        if (error) throw error;
-        variants = (data || []) as CheckoutVariantProduct[];
-      }
-
-      const active = variants.find((v) => v.id === pickedProduct.id) || variants[0];
-      const sizeChart = parseSizeChart((active as any)?.size_chart);
-      const sizeOptions = sizeChart.map((s) => s.size).filter(Boolean);
-      const requireSize = isClothingCategory(categoryName, null) && sizeOptions.length > 0;
-
-      setBuyNowSelection({
-        categoryName,
-        variants,
-        selectedVariantId: active?.id || pickedProduct.id,
-        selectedSize: requireSize ? '' : null,
-      });
-    } catch {
-      setBuyNowOpen(false);
-      toast({ title: t("Error"), description: 'Failed to prepare checkout options.', variant: 'destructive' });
-    } finally {
-      setBuyNowLoading(false);
-    }
-  };
-
-  const [buyNowOpen, setBuyNowOpen] = useState(false);
-  const [buyNowLoading, setBuyNowLoading] = useState(false);
-  const [buyNowSubmitting, setBuyNowSubmitting] = useState(false);
-  const [buyNowSelection, setBuyNowSelection] = useState<{
-    categoryName: string | null;
-    variants: CheckoutVariantProduct[];
-    selectedVariantId: string;
-    selectedSize: string | null;
-  } | null>(null);
-
-  const selectedBuyNowProduct = useMemo(() => {
-    if (!buyNowSelection) return null;
-    return buyNowSelection.variants.find((v) => v.id === buyNowSelection.selectedVariantId) || null;
-  }, [buyNowSelection]);
-
-  const buyNowSizeChart = useMemo(
-    () => parseSizeChart((selectedBuyNowProduct as any)?.size_chart),
-    [selectedBuyNowProduct]
-  );
-
-  const buyNowSelectedSizeDetails = useMemo(() => {
-    if (!buyNowSelection?.selectedSize) return null;
-    return buyNowSizeChart.find((x) => x.size === buyNowSelection.selectedSize) || null;
-  }, [buyNowSelection?.selectedSize, buyNowSizeChart]);
-
-  const buyNowNeedsSize = useMemo(
-    () => isClothingCategory(buyNowSelection?.categoryName, null) && buyNowSizeChart.length > 0,
-    [buyNowSelection?.categoryName, buyNowSizeChart]
-  );
-
-  const confirmBuyNowSelection = async () => {
-    if (!buyNowSelection || !selectedBuyNowProduct) return;
-    if (buyNowNeedsSize && !String(buyNowSelection.selectedSize || '').trim()) {
-      toast({ title: t("Select size"), description: t("Please choose a size to continue."), variant: 'destructive' });
-      return;
-    }
-
-    setBuyNowSubmitting(true);
-    try {
-      await addToCart(selectedBuyNowProduct.id, 1, { size: buyNowSelection.selectedSize || null });
-      setBuyNowOpen(false);
-      toast({ title: t("Ready to checkout"), description: `${selectedBuyNowProduct.name} added to your cart` });
-      router.push('/cart?checkout=1');
-    } catch {
-      toast({ title: t("Error"), description: 'Failed to add to cart', variant: 'destructive' });
-    } finally {
-      setBuyNowSubmitting(false);
-    }
-  };
 
   const onCategoryClick = async (cat: Category) => {
     // Toggle: clicking the already-open category closes it, so users don't have
@@ -828,105 +660,9 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
     []
   );
 
-  const ProductCard = ({ product, showSold }: { product: any; showSold?: boolean }) => {
-    const imgs = parseImages(product.images);
-    const soldCount = bestSellerSoldMap[product.id] || 0;
-    const price = getPrice(product);
-    const retail = getRetail(product);
-    const discountPct = retail > 0 && retail > price ? Math.round(((retail - price) / retail) * 100) : 0;
-    const outOfStock = product?.stock_quantity != null && Number(product.stock_quantity) <= 0;
-
-    return (
-      <Card className="group h-full overflow-hidden rounded-xl md:rounded-2xl border border-gray-200/80 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
-        <CardContent className="p-0 flex flex-col h-full">
-          <Link
-            href={`/products/${product.slug}`} prefetch={false}
-            className="relative aspect-square bg-gray-50 overflow-hidden block"
-            aria-label={`View ${(product as any)?.name}`}
-          >
-            {imgs?.[0] ? (
-              <SafeImage
-                src={imgs[0]}
-                alt={product.name}
-                fill
-                sizes="(max-width: 768px) 33vw, (max-width: 1200px) 25vw, 18vw"
-                className="object-cover transition duration-500 group-hover:scale-105"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center">
-                <Package className="w-10 h-10 text-gray-300" />
-              </div>
-            )}
-
-            {/* hover overlay */}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-
-            {showSold && soldCount > 0 && (
-              <div className="absolute top-2 left-2">
-                <Badge className="bg-black/80 text-white border border-white/10 ">
-                  <TrendingUp className="w-3 h-3 mr-1" />
-                  {t("Sold")} {soldCount}
-                </Badge>
-              </div>
-            )}
-
-            {discountPct > 0 && (
-              <div className="absolute top-2 right-2">
-                <Badge className="bg-emerald-600 text-white border border-emerald-700/20">
-                  {discountPct}{t("% OFF")}
-                </Badge>
-              </div>
-            )}
-
-            {/* Wishlist */}
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const key = String((product as any).color_group_id || product.id);
-                const next = !isInWishlist(key);
-                toggleWishlistId(key);
-                toast({
-                  title: next ? t("Saved") : t("Removed"),
-                  description: next ? t("Added to wishlist.") : t("Removed from wishlist."),
-                });
-              }}
-              className="absolute bottom-2 right-2 z-10 rounded-full bg-white/90  p-1.5 md:p-2 shadow-sm border border-white/40 hover:bg-white"
-              aria-label={isInWishlist(String((product as any).color_group_id || product.id)) ? t("Remove from wishlist") : t("Add to wishlist")}
-              title={isInWishlist(String((product as any).color_group_id || product.id)) ? t("Remove from wishlist") : t("Add to wishlist")}
-            >
-              <Heart className={`h-4 w-4 ${isInWishlist(String((product as any).color_group_id || product.id)) ? 'fill-red-500 text-red-500' : 'text-gray-800'}`} />
-            </button>
-
-            {outOfStock && (
-              <div className="absolute inset-0 bg-white/70  flex items-center justify-center">
-                <Badge className="bg-gray-900 text-white border border-white/10">{t("Out of stock")}</Badge>
-              </div>
-            )}
-          </Link>
-
-          <div className="p-2 sm:p-2.5 md:p-4 flex flex-col flex-1 gap-1 md:gap-2">
-            <Link href={`/products/${product.slug}`} prefetch={false} className="block">
-              <h3 className="text-[11px] sm:text-[13px] md:text-[15px] font-semibold text-gray-900 line-clamp-2 min-h-[2.1rem] sm:min-h-[2.35rem] leading-snug transition group-hover:text-blue-900">
-                {product.name}
-              </h3>
-            </Link>
-
-            <div className="mt-auto">
-              <div className="flex items-baseline gap-2">
-                <p className="text-[13px] sm:text-[15px] md:text-lg font-extrabold text-blue-900">{moneyBDT(price)}</p>
-                {discountPct > 0 && (
-                  <p className="text-xs text-gray-500 line-through">{moneyBDT(retail)}</p>
-                )}
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  };
+  const renderProduct = (product: Product, showSold = false) => (
+    <ProductTile key={product.id} product={product} soldCount={showSold ? bestSellerSoldMap[product.id] || 0 : 0} />
+  );
 
   const banner = homeMidBanner as
     | { image_url?: string; mobile_image_url?: string; link_url?: string; is_active?: boolean; title?: string }
@@ -934,7 +670,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
 
   const showBanner = !!banner?.is_active && (!!banner?.image_url || !!banner?.mobile_image_url);
   const bannerSrc =
-    (isMobileViewport && banner?.mobile_image_url ? banner.mobile_image_url : banner?.image_url || banner?.mobile_image_url) as string;
+    (banner?.image_url || banner?.mobile_image_url) as string;
 
   const brandOptions = useMemo(() => {
     const set = new Set<string>();
@@ -991,9 +727,10 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
     <div className="min-h-screen flex flex-col bg-white overflow-x-hidden">
       <Header />
 
+      <main>
       <h1 className="sr-only">Shop gadgets, watches, fashion and home appliances in Bangladesh at Spraxe</h1>
       {/* Hero */}
-      <section className="pt-4 pb-4 md:pt-7 md:pb-6">
+      <section aria-label="Featured offers" onPointerDown={() => setWarmSlides(true)} className="pt-4 pb-4 md:pt-7 md:pb-6">
         <div className="w-full max-w-7xl mx-auto px-3 md:px-4">
           <div className="relative overflow-hidden rounded-2xl border bg-white shadow-sm">
             {loading ? (
@@ -1009,22 +746,25 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                     const src = getFeaturedImageSrc(item, false) || getFeaturedImageSrc(item, true);
                     const mobile = getFeaturedImageSrc(item, true);
 
+                    const distance = Math.abs(currentSlide - idx);
+                    if (distance && (!warmSlides || Math.min(distance, heroFeaturedImages.length - distance) > 1)) {
+                      return <CarouselItem key={item?.id ?? idx} className="pl-0 basis-full"><div className="h-[220px] md:h-[380px]" /></CarouselItem>;
+                    }
                     const slide = (
                       <div className="relative w-full h-[220px] md:h-[380px] bg-gray-100">
                         {src ? (
-                          <picture>
-                            {mobile && mobile !== src && <source media="(max-width: 767px)" srcSet={mobile} />}
                           <SafeImage
                             src={src}
+                            mobileSrc={mobile || undefined}
                             alt={String(item?.title || 'Featured')}
                             fill
-                            sizes="(max-width: 768px) 100vw, 1200px"
+                            sizes="(max-width: 1279px) calc(100vw - 26px), 1246px"
                             className="object-cover"
                             priority={idx === 0}
+                            fetchPriority={idx === currentSlide ? 'high' : 'low'}
                             loading={idx === 0 ? undefined : 'lazy'}
                             draggable={false}
                           />
-                          </picture>
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-sm text-gray-500">
                             {t("Image unavailable")}
@@ -1059,16 +799,15 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                 ) : null}
 
                 {heroFeaturedImages.length > 1 ? (
-                  <div className="hidden md:flex absolute bottom-3 left-0 right-0 justify-center gap-1.5">
+                  <div className="hidden md:flex absolute bottom-2 left-12 right-32 justify-center">
                     {heroFeaturedImages.map((_: any, index: number) => (
                       <button
                         key={index}
                         onClick={() => carouselApi?.scrollTo(index)}
-                        className={`h-1.5 rounded-full transition-all ${
-                          currentSlide === index ? 'w-6 bg-blue-900' : 'w-1.5 bg-white/70'
-                        }`}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-blue-700"
+                        aria-current={currentSlide === index ? 'true' : undefined}
                         aria-label={`Go to slide ${index + 1}`}
-                      />
+                      ><span className={`block h-2 rounded-full shadow-sm ring-1 ring-black/20 ${currentSlide === index ? 'w-6 bg-blue-900' : 'w-2 bg-white'}`} /></button>
                     ))}
                   </div>
                 ) : null}
@@ -1129,27 +868,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
               </div>
 ) : (
   <>
-    <MobileGridCarousel
-      items={recentlyViewed.slice(0, 16) as any}
-      renderItem={(p) => <ProductCard product={p as any} />}
-    />
-
-    <div className="hidden md:block">
-      <Carousel opts={{ align: 'start', loop: false }} className="w-full">
-        <CarouselContent className="-ml-3">
-          {recentlyViewed.slice(0, 16).map((p) => (
-            <CarouselItem
-              key={p.id}
-              className="pl-3 basis-[30%] lg:basis-[20%] xl:basis-[16%] 2xl:basis-[14%]"
-            >
-              <ProductCard product={p as any} />
-            </CarouselItem>
-          ))}
-        </CarouselContent>
-        <CarouselPrevious className="-left-3 md:-left-5 bg-white hover:bg-white border border-gray-300 shadow-md h-10 w-10" />
-        <CarouselNext className="-right-3 md:-right-5 bg-white hover:bg-white border border-gray-300 shadow-md h-10 w-10" />
-      </Carousel>
-    </div>
+    <ProductRail>{recentlyViewed.slice(0, 16).map(product => renderProduct(product, false))}</ProductRail>
   </>
 )}
               </div>
@@ -1215,9 +934,9 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                             <div className="relative h-full w-full">
                               <SafeImage
                                 src={(cat as any).image_url}
-                                alt={(cat as any).name}
+                                alt=""
                                 fill
-                                sizes="76px"
+                                sizes="54px"
                                 className="object-contain object-center"
                               />
                             </div>
@@ -1263,9 +982,9 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                           <div className="relative h-full w-full">
                             <SafeImage
                               src={(cat as any).image_url}
-                              alt={(cat as any).name}
+                              alt=""
                               fill
-                              sizes="120px"
+                              sizes="90px"
                               className="object-contain object-center transition-transform duration-300 group-hover:scale-105"
                             />
                           </div>
@@ -1358,27 +1077,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                 </div>
 ) : (
   <>
-    <MobileGridCarousel
-      items={expandedFiltered.slice(0, 16) as any}
-      renderItem={(product) => <ProductCard product={product as any} />}
-    />
-
-    <div className="hidden md:block">
-      <Carousel opts={{ align: 'start', loop: true }} className="w-full">
-        <CarouselContent className="-ml-3">
-          {expandedFiltered.slice(0, 16).map((product) => (
-            <CarouselItem
-              key={(product as any).id}
-              className="pl-3 basis-[30%] lg:basis-[20%] xl:basis-[16%] 2xl:basis-[14%]"
-            >
-              <ProductCard product={product} />
-            </CarouselItem>
-          ))}
-        </CarouselContent>
-        <CarouselPrevious className="-left-3 md:-left-5 bg-white hover:bg-white border border-gray-300 shadow-md h-10 w-10" />
-        <CarouselNext className="-right-3 md:-right-5 bg-white hover:bg-white border border-gray-300 shadow-md h-10 w-10" />
-      </Carousel>
-    </div>
+    <ProductRail>{expandedFiltered.slice(0, 16).map(product => renderProduct(product, false))}</ProductRail>
   </>
 )}
             </div>
@@ -1396,7 +1095,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
 
       {sectionOrder(snapshot.sections).filter(key => !snapshot.hidden?.includes(key)).map(key => {
         const grid = (rows: any[]) => <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
-          {rows.map(product => <ProductCard key={product.id} product={product} />)}
+          {rows.map(product => renderProduct(product))}
         </div>;
         if (key === 'flash') return snapshot.deals?.length && snapshot.ends ?
           <Spotlight key={key} end={snapshot.ends}>{grid(snapshot.deals)}</Spotlight> : null;
@@ -1411,11 +1110,11 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
         if (key === 'arrivals') return (
       <section key={key}
         className="relative py-7 md:py-12"
-        style={{ contentVisibility: 'auto', containIntrinsicSize: '800px' }}
+        style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 800px' }}
       >
         <div className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -top-24 right-[-6rem] h-80 w-80 rounded-full bg-emerald-200/20 blur-3xl" />
-          <div className="absolute -bottom-28 left-[-7rem] h-96 w-96 rounded-full bg-blue-200/20 blur-3xl" />
+          <div className="absolute -top-24 right-[-6rem] h-80 w-80 rounded-full from-emerald-200/20 bg-[radial-gradient(closest-side,var(--tw-gradient-from),transparent)]" />
+          <div className="absolute -bottom-28 left-[-7rem] h-96 w-96 rounded-full from-blue-200/20 bg-[radial-gradient(closest-side,var(--tw-gradient-from),transparent)]" />
         </div>
         <div className="w-full max-w-7xl mx-auto px-3 md:px-4">
           <div className="relative rounded-3xl p-[3px] bg-gradient-to-r from-white/60 via-blue-200/60 to-white/60 shadow-[0_20px_70px_-45px_rgba(15,23,42,0.5)]">
@@ -1454,27 +1153,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
             </div>
 ) : (
   <>
-    <MobileGridCarousel
-      items={newArrivals.slice(0, 16) as any}
-      renderItem={(product) => <ProductCard product={product as any} />}
-    />
-
-    <div className="hidden md:block">
-      <Carousel opts={{ align: 'start', loop: true }} className="w-full">
-        <CarouselContent className="-ml-3">
-          {newArrivals.slice(0, 16).map((product) => (
-            <CarouselItem
-              key={(product as any).id}
-              className="pl-3 basis-[30%] lg:basis-[20%] xl:basis-[16%] 2xl:basis-[14%]"
-            >
-              <ProductCard product={product} />
-            </CarouselItem>
-          ))}
-        </CarouselContent>
-        <CarouselPrevious className="-left-3 md:-left-5 bg-white hover:bg-white border border-gray-300 shadow-md h-10 w-10" />
-        <CarouselNext className="-right-3 md:-right-5 bg-white hover:bg-white border border-gray-300 shadow-md h-10 w-10" />
-      </Carousel>
-    </div>
+    <ProductRail>{newArrivals.slice(0, 16).map(product => renderProduct(product, false))}</ProductRail>
   </>
 )}
             </div>
@@ -1485,11 +1164,11 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
         if (key === 'best') return (
       <section key={key}
         className="relative py-7 md:py-12"
-        style={{ contentVisibility: 'auto', containIntrinsicSize: '800px' }}
+        style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 800px' }}
       >
         <div className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -top-24 right-[-6rem] h-80 w-80 rounded-full bg-orange-200/20 blur-3xl" />
-          <div className="absolute -bottom-28 left-[-7rem] h-96 w-96 rounded-full bg-indigo-200/20 blur-3xl" />
+          <div className="absolute -top-24 right-[-6rem] h-80 w-80 rounded-full from-orange-200/20 bg-[radial-gradient(closest-side,var(--tw-gradient-from),transparent)]" />
+          <div className="absolute -bottom-28 left-[-7rem] h-96 w-96 rounded-full from-indigo-200/20 bg-[radial-gradient(closest-side,var(--tw-gradient-from),transparent)]" />
         </div>
         <div className="w-full max-w-7xl mx-auto px-3 md:px-4">
           <div className="relative overflow-hidden rounded-2xl md:rounded-3xl bg-white shadow-[0_18px_60px_-44px_rgba(15,23,42,0.45)] px-3 py-4 md:px-6 md:py-6">
@@ -1529,17 +1208,8 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
             </div>
           ) : (
             <>
-              <MobileGridCarousel
-                items={bestSellers.slice(0, 16) as any}
-                renderItem={(product) => <ProductCard product={product as any} showSold />}
-              />
-
-              <div className="hidden md:grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-2 md:gap-3">
-                {bestSellers.map((product) => (
-                  <ProductCard key={(product as any).id} product={product} showSold />
-                ))}
-              </div>
-            </>
+              <ProductRail grid>{bestSellers.map(product => renderProduct(product, true))}</ProductRail>
+  </>
           )}
             </div>
           </div>
@@ -1547,10 +1217,10 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
       </section>
         );
         if (key === 'featured') return (
-      <section key={key} className="relative py-7 md:py-12">
+      <section key={key} className="relative py-7 md:py-12" style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 800px' }}>
         <div className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -top-24 right-[-6rem] h-80 w-80 rounded-full bg-blue-200/20 blur-3xl" />
-          <div className="absolute -bottom-28 left-[-7rem] h-96 w-96 rounded-full bg-emerald-200/18 blur-3xl" />
+          <div className="absolute -top-24 right-[-6rem] h-80 w-80 rounded-full from-blue-200/20 bg-[radial-gradient(closest-side,var(--tw-gradient-from),transparent)]" />
+          <div className="absolute -bottom-28 left-[-7rem] h-96 w-96 rounded-full from-emerald-200/18 bg-[radial-gradient(closest-side,var(--tw-gradient-from),transparent)]" />
         </div>
         <div className="w-full max-w-7xl mx-auto px-3 md:px-4">
           <div className="relative rounded-3xl p-[3px] bg-gradient-to-r from-white/60 via-emerald-200/55 to-white/60 shadow-[0_20px_70px_-45px_rgba(15,23,42,0.5)]">
@@ -1590,7 +1260,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
           ) : (
             <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 gap-2 md:gap-3">
               {products.map((product) => (
-                <ProductCard key={(product as any).id} product={product} />
+                renderProduct(product)
               ))}
             </div>
           )}
@@ -1605,8 +1275,8 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
       {showBanner && (
         <section className="relative py-8 md:py-12">
           <div className="pointer-events-none absolute inset-0 -z-10">
-            <div className="absolute -top-24 left-[-6rem] h-96 w-96 rounded-full bg-blue-200/20 blur-3xl" />
-            <div className="absolute -bottom-28 right-[-7rem] h-[28rem] w-[28rem] rounded-full bg-orange-200/18 blur-3xl" />
+            <div className="absolute -top-24 left-[-6rem] h-96 w-96 rounded-full from-blue-200/20 bg-[radial-gradient(closest-side,var(--tw-gradient-from),transparent)]" />
+            <div className="absolute -bottom-28 right-[-7rem] h-[28rem] w-[28rem] rounded-full from-orange-200/18 bg-[radial-gradient(closest-side,var(--tw-gradient-from),transparent)]" />
           </div>
           <div className="w-full max-w-7xl mx-auto px-3 md:px-4">
             <div className="relative overflow-hidden rounded-3xl shadow-[0_24px_80px_-45px_rgba(15,23,42,0.6)]">
@@ -1615,24 +1285,26 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                 <Link href={banner.link_url} className="block relative h-[140px] md:h-[240px]">
                   <SafeImage
                     src={bannerSrc}
+                    mobileSrc={banner?.mobile_image_url}
                     alt={banner?.title || 'Promotion'}
                     fill
-                    sizes="(max-width: 768px) 100vw, 1200px"
+                    sizes="(max-width: 1279px) calc(100vw - 26px), 1246px"
                     // Banner: use mobile creative when provided
                     className="object-cover"
-                    priority
+                    loading="lazy"
                   />
                 </Link>
               ) : (
                 <div className="relative h-[140px] md:h-[240px]">
                   <SafeImage
                     src={bannerSrc}
+                    mobileSrc={banner?.mobile_image_url}
                     alt={banner?.title || 'Promotion'}
                     fill
-                    sizes="(max-width: 768px) 100vw, 1200px"
+                    sizes="(max-width: 1279px) calc(100vw - 26px), 1246px"
                     // Banner: use mobile creative when provided
                     className="object-cover"
-                    priority
+                    loading="lazy"
                   />
                 </div>
               )}
@@ -1645,13 +1317,13 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
       {/* Info section: 2 paragraphs + image carousel, then 3 paragraphs below */}
       <section
         className="relative py-8 md:py-12 bg-gradient-to-b from-gray-50 via-white to-gray-50"
-        style={{ contentVisibility: 'auto', containIntrinsicSize: '900px' }}
+        style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 900px' }}
       >
         {/* Soft background accents */}
         <div className="pointer-events-none absolute inset-0">
-          <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-blue-200/30 blur-3xl" />
-          <div className="absolute top-1/3 -left-24 h-72 w-72 rounded-full bg-orange-200/25 blur-3xl" />
-          <div className="absolute -bottom-24 right-1/4 h-80 w-80 rounded-full bg-emerald-200/20 blur-3xl" />
+          <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full from-blue-200/30 bg-[radial-gradient(closest-side,var(--tw-gradient-from),transparent)]" />
+          <div className="absolute top-1/3 -left-24 h-72 w-72 rounded-full from-orange-200/25 bg-[radial-gradient(closest-side,var(--tw-gradient-from),transparent)]" />
+          <div className="absolute -bottom-24 right-1/4 h-80 w-80 rounded-full from-emerald-200/20 bg-[radial-gradient(closest-side,var(--tw-gradient-from),transparent)]" />
         </div>
 
         <div className="relative w-full max-w-7xl mx-auto px-3 md:px-4">
@@ -1678,7 +1350,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                   >
                     <CarouselContent className="h-full">
                       {infoCarouselImages.map((img: any) => {
-                        const src = getFeaturedImageSrc(img, isMobileViewport);
+                        const src = getFeaturedImageSrc(img, false) || getFeaturedImageSrc(img, true);
                         return (
                           <CarouselItem key={img.id} className="h-full">
                             {img.link_url ? (
@@ -1687,6 +1359,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                                   {src ? (
                                     <SafeImage
                                       src={src}
+                                      mobileSrc={getFeaturedImageSrc(img, true) || undefined}
                                       alt={img.title || 'Featured'}
                                       fill
                                       sizes="(max-width: 768px) 100vw, 400px"
@@ -1704,6 +1377,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                                 {src ? (
                                   <SafeImage
                                     src={src}
+                                    mobileSrc={getFeaturedImageSrc(img, true) || undefined}
                                     alt={img.title || 'Featured'}
                                     fill
                                     sizes="(max-width: 768px) 100vw, 400px"
@@ -1730,16 +1404,15 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                   </Carousel>
 
                   {infoCarouselImages.length > 1 ? (
-                    <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5">
+                    <div className="absolute bottom-2 left-0 right-0 flex justify-center">
                       {infoCarouselImages.map((_: any, index: number) => (
                         <button
                           key={index}
                           onClick={() => infoCarouselApi?.scrollTo(index)}
-                          className={`h-1.5 rounded-full transition-all ${
-                            infoCurrentSlide === index ? 'w-6 bg-blue-900' : 'w-1.5 bg-white/70'
-                          }`}
-                          aria-label={`Go to slide ${index + 1}`}
-                        />
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-blue-700"
+                        aria-current={infoCurrentSlide === index ? 'true' : undefined}
+                        aria-label={`Go to slide ${index + 1}`}
+                      ><span className={`block h-2 rounded-full shadow-sm ring-1 ring-black/20 ${infoCurrentSlide === index ? 'w-6 bg-blue-900' : 'w-2 bg-white'}`} /></button>
                       ))}
                     </div>
                   ) : null}
@@ -1781,112 +1454,110 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
         </div>
       </section>
 
+      </main>
       <Footer />
-
-      <Dialog open={buyNowOpen} onOpenChange={setBuyNowOpen}>
-        <DialogContent className="sm:max-w-2xl rounded-2xl border-0 bg-gradient-to-b from-white to-blue-50/40 p-0 shadow-2xl overflow-hidden">
-          <DialogHeader className="border-b bg-white/80 px-6 py-5">
-            <DialogTitle className="text-xl font-bold text-gray-900">{t("Choose options before checkout")}</DialogTitle>
-          </DialogHeader>
-
-          {buyNowLoading || !buyNowSelection || !selectedBuyNowProduct ? (
-            <div className="space-y-3 px-6 py-6">
-              <Skeleton className="h-5 w-40" />
-              <Skeleton className="h-28 w-full rounded-xl" />
-              <Skeleton className="h-24 w-full rounded-xl" />
-            </div>
-          ) : (
-            <div className="px-6 py-5 space-y-5">
-              <div className="rounded-2xl border bg-white p-4 shadow-sm">
-                <div className="flex gap-4">
-                  <div className="relative h-20 w-20 overflow-hidden rounded-xl border bg-gray-100">
-                    {parseImages((selectedBuyNowProduct as any)?.images)?.[0] ? (
-                      <SafeImage src={parseImages((selectedBuyNowProduct as any)?.images)?.[0]} alt={selectedBuyNowProduct.name} fill sizes="80px" className="object-cover" />
-                    ) : null}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold text-gray-900 line-clamp-2">{selectedBuyNowProduct.name}</div>
-                    <div className="mt-1 text-lg font-extrabold text-blue-900">{moneyBDT(getPrice(selectedBuyNowProduct))}</div>
-                    <div className="mt-1 text-xs text-gray-600">{t("Color:")} {String((selectedBuyNowProduct as any).color_name || 'Default')}</div>
-                  </div>
-                </div>
-              </div>
-
-              {buyNowSelection.variants.length > 1 && (
-                <div>
-                  <div className="text-sm font-semibold text-gray-800 mb-2">{t("Select color")}</div>
-                  <div className="flex flex-wrap gap-2">
-                    {buyNowSelection.variants.map((variant) => {
-                      const active = buyNowSelection.selectedVariantId === variant.id;
-                      const out = Number(variant.stock_quantity || 0) <= 0;
-                      const name = String((variant as any).color_name || 'Default');
-                      return (
-                        <button
-                          key={variant.id}
-                          type="button"
-                          disabled={out}
-                          onClick={() =>
-                            setBuyNowSelection((prev) => (prev ? { ...prev, selectedVariantId: variant.id, selectedSize: prev.selectedSize || null } : prev))
-                          }
-                          className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${active ? 'border-blue-700 bg-blue-900 text-white' : 'border-gray-300 bg-white text-gray-700 hover:border-blue-300'} ${out ? 'opacity-40 cursor-not-allowed' : ''}`}
-                        >
-                          {name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {buyNowSizeChart.length > 0 && (
-                <div className="rounded-xl border bg-white p-4">
-                  <div className="text-sm font-semibold text-gray-800 mb-2">{t("Select size")}</div>
-                  <div className="flex flex-wrap gap-2">
-                    {buyNowSizeChart.map((entry) => {
-                      const active = buyNowSelection.selectedSize === entry.size;
-                      return (
-                        <button
-                          key={entry.size}
-                          type="button"
-                          onClick={() => setBuyNowSelection((prev) => (prev ? { ...prev, selectedSize: entry.size } : prev))}
-                          className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${active ? 'border-blue-700 bg-blue-900 text-white' : 'border-gray-300 hover:border-blue-300'}`}
-                        >
-                          {entry.size}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {buyNowSelectedSizeDetails?.measurements?.length ? (
-                    <div className="mt-3 rounded-lg bg-blue-50 p-3">
-                      <div className="text-xs font-semibold text-blue-900 mb-1">{t("Measurements for")} {buyNowSelectedSizeDetails.size}</div>
-                      <div className="grid grid-cols-2 gap-2 text-xs">
-                        {buyNowSelectedSizeDetails.measurements.map((m, i) => (
-                          <div key={`${m.label}-${i}`} className="flex items-center justify-between rounded bg-white px-2 py-1.5">
-                            <span className="text-gray-600">{m.label}</span>
-                            <span className="font-semibold text-gray-900">{m.value}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-1">
-                <Button variant="outline" onClick={() => setBuyNowOpen(false)}>{t("Cancel")}</Button>
-                <Button
-                  onClick={confirmBuyNowSelection}
-                  disabled={buyNowSubmitting || Number(selectedBuyNowProduct.stock_quantity || 0) <= 0}
-                  className="bg-blue-900 hover:bg-blue-800"
-                >
-                  {buyNowSubmitting ? t("Preparing checkout...") : t("Continue to checkout")}
-                </Button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
+
+// Carousel movement and section controls should not rebuild unrelated tiles.
+const ProductTile = memo(function ProductTile({ product, soldCount }: { product: Product; soldCount: number }) {
+    const { t } = useLocale();
+    const { toggle: toggleWishlistId, isInWishlist } = useWishlist();
+    const imgs = parseImages(product.images);
+    const price = getPrice(product);
+    const retail = getRetail(product);
+    const discountPct = retail > 0 && retail > price ? Math.round(((retail - price) / retail) * 100) : 0;
+    const outOfStock = product?.stock_quantity != null && Number(product.stock_quantity) <= 0;
+
+    return (
+      <Card className="group h-full overflow-hidden rounded-xl md:rounded-2xl border border-gray-200/80 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+        <CardContent className="p-0 flex flex-col h-full">
+          <div className="relative">
+          <Link
+            href={`/products/${product.slug}`} prefetch={false}
+            className="relative aspect-square bg-gray-50 overflow-hidden block"
+          >
+            {imgs?.[0] ? (
+              <SafeImage
+                src={imgs[0]}
+                alt={product.name}
+                fill
+                sizes="(max-width: 767px) calc(33vw - 16px), (max-width: 1023px) 26vw, 195px"
+                className="object-cover transition duration-500 group-hover:scale-105"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center">
+                <Package className="w-10 h-10 text-gray-300" />
+              </div>
+            )}
+
+            {/* hover overlay */}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+
+            {soldCount > 0 && (
+              <div className="absolute top-2 left-2">
+                <Badge className="bg-black/80 text-white border border-white/10 ">
+                  <TrendingUp className="w-3 h-3 mr-1" />
+                  {t("Sold")} {soldCount}
+                </Badge>
+              </div>
+            )}
+
+            {discountPct > 0 && (
+              <div className="absolute top-2 right-2">
+                <Badge className="bg-emerald-700 text-white border border-emerald-700/20">
+                  {discountPct}{t("% OFF")}
+                </Badge>
+              </div>
+            )}
+
+            {outOfStock && (
+              <div className="absolute inset-0 bg-white/70  flex items-center justify-center">
+                <Badge className="bg-gray-900 text-white border border-white/10">{t("Out of stock")}</Badge>
+              </div>
+            )}
+          </Link>
+            {/* Wishlist */}
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const key = String((product as any).color_group_id || product.id);
+                const next = !isInWishlist(key);
+                toggleWishlistId(key);
+                toast({
+                  title: next ? t("Saved") : t("Removed"),
+                  description: next ? t("Added to wishlist.") : t("Removed from wishlist."),
+                });
+              }}
+              className="absolute bottom-2 right-2 z-10 rounded-full bg-white/90  p-1.5 md:p-2 shadow-sm border border-white/40 hover:bg-white"
+              aria-label={isInWishlist(String((product as any).color_group_id || product.id)) ? t("Remove from wishlist") : t("Add to wishlist")}
+              title={isInWishlist(String((product as any).color_group_id || product.id)) ? t("Remove from wishlist") : t("Add to wishlist")}
+            >
+              <Heart className={`h-4 w-4 ${isInWishlist(String((product as any).color_group_id || product.id)) ? 'fill-red-500 text-red-500' : 'text-gray-800'}`} />
+            </button>
+          </div>
+
+          <div className="p-2 sm:p-2.5 md:p-4 flex flex-col flex-1 gap-1 md:gap-2">
+            <Link href={`/products/${product.slug}`} prefetch={false} className="block">
+              <h3 className="text-[11px] sm:text-[13px] md:text-[15px] font-semibold text-gray-900 line-clamp-2 min-h-[2.1rem] sm:min-h-[2.35rem] leading-snug transition group-hover:text-blue-900">
+                {product.name}
+              </h3>
+            </Link>
+
+            <div className="mt-auto">
+              <div className="flex items-baseline gap-2">
+                <p className="text-[13px] sm:text-[15px] md:text-lg font-extrabold text-blue-900">{moneyBDT(price)}</p>
+                {discountPct > 0 && (
+                  <p className="text-xs text-gray-500 line-through">{moneyBDT(retail)}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+});

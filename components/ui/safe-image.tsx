@@ -84,11 +84,13 @@ function toProxyUrl(src: string): string {
 
 type SafeImageProps = Omit<ImageProps, 'src'> & {
   src: string;
+  mobileSrc?: string;
   preferNextImageForRemote?: boolean;
 };
 
 export function SafeImage({
   src,
+  mobileSrc,
   alt,
   fill,
   className,
@@ -158,9 +160,21 @@ export function SafeImage({
     setImgSrcSet(initialSrcSet);
   }, [initial, initialSrcSet]);
 
+  // Let the browser select mobile artwork before hydration. Keep the desktop
+  // image available if the mobile asset fails.
+  const [failedMobile, setFailedMobile] = React.useState('');
+  const mobile = mobileSrc && mobileSrc !== failedMobile && mobileSrc !== src
+    ? normalizeRemoteSrc(mobileSrc) : '';
+  const mobileSet = mobile && (isCloudinaryUploadUrl(mobile) || (isRemoteUrl(mobile) && isCloudinaryEnabled()))
+    ? buildCloudinarySrcSet(mobile, [360, 480, 640, 750, 960, 1280])
+    : mobile;
   const didFallbackRef = React.useRef(false);
 
   const handleError: React.ReactEventHandler<HTMLImageElement> = (e) => {
+    if (mobile && window.matchMedia('(max-width: 767px)').matches) {
+      setFailedMobile(mobileSrc || '');
+      return;
+    }
     try {
       onError?.(e);
     } catch {
@@ -198,7 +212,7 @@ export function SafeImage({
   }
 
   // eslint-disable-next-line @next/next/no-img-element
-  return (
+  const image = (
     <img
       src={imgSrc}
       srcSet={imgSrcSet}
@@ -214,5 +228,12 @@ export function SafeImage({
       onError={handleError}
       className={fill ? `absolute inset-0 h-full w-full ${className ?? ''}` : className}
     />
+  );
+  if (!mobileSrc || mobileSrc === src) return image;
+  return (
+    <picture>
+      {mobileSet && <source media="(max-width: 767px)" sizes={sizes} srcSet={mobileSet} />}
+      {image}
+    </picture>
   );
 }

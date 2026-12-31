@@ -1,0 +1,16 @@
+# Spraxe Bangladesh
+
+> Spraxe sells gadgets, electronics, watches, clothing and home products in Bangladesh. Prices are in Bangladeshi taka. Check the product page for current prices and availability.
+
+## Shopping
+
+- [Products](https://spraxe.com/products): Browse products and filter the catalog.
+- [Categories](https://spraxe.com/categories): Find products by category.
+- [Featured products](https://spraxe.com/featured): Explore selected items.
+
+## Customer service
+
+- [Frequently asked questions](https://spraxe.com/faq): Payment and delivery information.
+- [Returns and refunds](https://spraxe.com/returns): Return conditions and refund information.
+- [Support](https://spraxe.com/support): Contact the store about an order.
+- [Privacy](https://spraxe.com/privacy): How the store handles customer information.

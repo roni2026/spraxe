@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useLocale } from '@/components/locale-provider';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -10,10 +11,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth/auth-context';
 import { useCart } from '@/lib/cart/cart-context';
 import { useWishlist } from '@/lib/wishlist/wishlist-context';
-import { PhoneAuthDialog } from '@/components/auth/phone-auth-dialog';
-import { EmailAuthDialog } from '@/components/auth/email-auth-dialog';
 import LocaleToggle from '@/components/LocaleToggle';
-import { CategorySidebar } from '@/components/layout/category-sidebar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -45,6 +43,10 @@ import {
   X,
   Home,
 } from 'lucide-react';
+
+const EmailAuthDialog = dynamic(() => import('@/components/auth/email-auth-dialog').then(m => m.EmailAuthDialog), { ssr: false });
+const PhoneAuthDialog = dynamic(() => import('@/components/auth/phone-auth-dialog').then(m => m.PhoneAuthDialog), { ssr: false });
+const CategorySidebar = dynamic(() => import('@/components/layout/category-sidebar').then(m => m.CategorySidebar), { ssr: false });
 
 export function Header() {
   const { t } = useLocale();
@@ -357,7 +359,6 @@ export function Header() {
             <a
               href="tel:+8809638371951"
               className="inline-flex items-center gap-1 hover:text-white transition"
-              aria-label={t("Call Spraxe")}
             >
               <Phone className="h-4 w-4" />
               09638371951
@@ -365,7 +366,6 @@ export function Header() {
             <a
               href="mailto:spraxecare@gmail.com"
               className="inline-flex items-center gap-1 hover:text-white transition"
-              aria-label={t("Email Spraxe")}
             >
               <Mail className="h-4 w-4" />
               spraxecare@gmail.com
@@ -401,13 +401,14 @@ export function Header() {
               {/* Logo — hidden on mobile in this position (centered logo below for mobile) */}
               <Link href="/" className="flex items-center gap-2 hidden md:flex" aria-label={t("Spraxe home")}>
                 <Image
-                  src="/header_white.png"
+                  src="/header_white.webp"
                   alt="Spraxe"
                   // Bigger logo (white version for dark header background)
-                  width={420}
-                  height={120}
+                  width={356}
+                  height={165}
                   className="h-12 sm:h-14 md:h-20 w-auto"
-                  priority
+                  unoptimized
+                  loading="eager"
                 />
               </Link>
             </div>
@@ -416,12 +417,13 @@ export function Header() {
             <div className="md:hidden absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
               <Link href="/" className="flex items-center gap-2" aria-label={t("Spraxe home")}>
                 <Image
-                  src="/header_white.png"
+                  src="/header_white.webp"
                   alt="Spraxe"
-                  width={420}
-                  height={120}
+                  width={356}
+                  height={165}
                   className="h-12 sm:h-16 w-auto max-w-[42vw] object-contain"
-                  priority
+                  unoptimized
+                  loading="eager"
                 />
               </Link>
             </div>
@@ -660,9 +662,9 @@ export function Header() {
         aria-hidden="true"
       />
 
-      <CategorySidebar isOpen={categorySidebarOpen} onClose={() => setCategorySidebarOpen(false)} />
-      <PhoneAuthDialog open={phoneAuthOpen} onOpenChange={setPhoneAuthOpen} />
-      <EmailAuthDialog open={emailAuthOpen} onOpenChange={setEmailAuthOpen} />
+      {categorySidebarOpen && <CategorySidebar isOpen={categorySidebarOpen} onClose={() => setCategorySidebarOpen(false)} />}
+      {phoneAuthOpen && <PhoneAuthDialog open={phoneAuthOpen} onOpenChange={setPhoneAuthOpen} />}
+      {emailAuthOpen && <EmailAuthDialog open={emailAuthOpen} onOpenChange={setEmailAuthOpen} />}
 
       {/* Mobile bottom navigation bar — mobile only (hidden on desktop/tablet ≥ md) */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#0F48A2] border-t border-white/10 shadow-[0_-2px_10px_rgba(0,0,0,0.08)]" style={{ touchAction: 'manipulation' }}>

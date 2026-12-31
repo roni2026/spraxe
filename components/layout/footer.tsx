@@ -54,11 +54,12 @@ export function Footer() {
             {/* Footer logo (single mark + wordmark) */}
             <Link href="/" className="inline-flex items-center group">
               <Image
-                src="/footer_white.png"
+                src="/footer_white.webp"
                 alt="Spraxe"
-                width={520}
-                height={140}
-                priority
+                width={590}
+                height={128}
+                unoptimized
+                loading="lazy"
                 className="h-12 sm:h-14 md:h-16 w-auto"
               />
             </Link>
@@ -74,7 +75,7 @@ export function Footer() {
                 <input
                   type="email"
                   placeholder={t("Your email")}
-                  className="h-10 w-full rounded-xl border border-white/20 bg-white/10 px-3 text-sm text-white placeholder:text-white/50
+                  className="h-10 w-full rounded-xl border border-white/20 bg-white/10 px-3 text-sm text-white placeholder:text-white/90
                              outline-none focus:border-white/40 focus:ring-2 focus:ring-white/30"
                 />
                 <button
@@ -84,7 +85,7 @@ export function Footer() {
                   {t("Subscribe")} <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
-              <div className="text-xs text-white/60 mt-2">{t("No spam. Unsubscribe anytime.")}</div>
+              <div className="text-xs text-white/90 mt-2">{t("No spam. Unsubscribe anytime.")}</div>
             </div>
           </div>
 
@@ -155,15 +156,15 @@ export function Footer() {
 
         {/* Bottom bar */}
         <div className="mt-10 pt-8 border-t border-white/10 flex flex-col md:flex-row gap-4 items-center justify-between">
-          <p className="text-xs text-white/60">
+          <p className="text-xs text-white/90">
             &copy; {new Date().getFullYear()} {t("Spraxe. All rights reserved.")}{' '}
-            <span className="text-white/60">
+            <span className="text-white/90">
               {t("Developed and Managed by")}{' '}
               <a
                 href="https://www.facebook.com/hridoy.hossen.roni.2025"
                 target="_blank"
                 rel="noreferrer"
-                className="text-white/80 hover:text-white transition"
+                className="text-white underline underline-offset-2"
               >
                 Roni
               </a>
@@ -172,13 +173,13 @@ export function Footer() {
           </p>
 
           <div className="flex items-center gap-4 text-xs">
-            <Link href="/terms" className="text-white/60 hover:text-white transition">
+            <Link href="/terms" className="text-white/90 hover:text-white transition">
               {t("Terms")}
             </Link>
-            <Link href="/privacy" className="text-white/60 hover:text-white transition">
+            <Link href="/privacy" className="text-white/90 hover:text-white transition">
               {t("Privacy")}
             </Link>
-            <Link href="/support" className="text-white/60 hover:text-white transition">
+            <Link href="/support" className="text-white/90 hover:text-white transition">
               {t("Support")}
             </Link>
           </div>
