@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase/client';
 import { useAuth } from '@/lib/auth/auth-context';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -133,8 +133,8 @@ function PaymentBlock({
 
   if (kind === 'bkash') {
     return (
-      <div className="flex flex-col items-end gap-1">
-        <div className="inline-flex items-center gap-2">
+      <div className="flex flex-col items-start lg:items-end gap-1">
+        <div className="inline-flex flex-wrap items-center gap-1">
           <Badge className="bg-pink-50 text-pink-700 border border-pink-200">
             <BkashLogo className="h-4 w-4" />
             bKash
@@ -163,8 +163,8 @@ function PaymentBlock({
 
   if (kind === 'cod') {
     return (
-      <div className="flex flex-col items-end gap-1">
-        <div className="inline-flex items-center gap-2">
+      <div className="flex flex-col items-start lg:items-end gap-1">
+        <div className="inline-flex flex-wrap items-center gap-1">
           <Badge className="bg-blue-50 text-blue-700 border border-blue-200">
             <Banknote className="h-4 w-4" />
             COD
@@ -177,7 +177,7 @@ function PaymentBlock({
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col items-start lg:items-end gap-1">
       <Badge className="bg-gray-50 text-gray-700 border border-gray-200">
         <CreditCard className="h-4 w-4" />
         {method || 'Unknown'}
@@ -202,6 +202,7 @@ export default function OrdersManagement() {
   const [filter, setFilter] = useState('all');
   const [page,setPage]=useState(0);
   const latest=useRef(0);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortKey>('newest');
 
@@ -354,41 +355,39 @@ export default function OrdersManagement() {
     <div className="min-h-screen flex flex-col bg-gradient-to-b from-gray-50 via-white to-gray-50">
       <Header />
 
-      <div className="container mx-auto px-4 py-8 flex-1">
+      <div className="mx-auto w-full max-w-screen-2xl px-3 py-4 sm:px-5 flex-1">
         {/* Header row */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-4">
-            <Link href="/admin">
-              <Button variant="outline" size="sm" className="h-9">
+            <Button asChild variant="outline" size="sm" className="h-9">
+              <Link href="/admin">
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 Back
-              </Button>
-            </Link>
+              </Link>
+            </Button>
             <div>
-              <h1 className="text-3xl font-bold text-gray-900">Orders</h1>
-              <p className="text-sm text-gray-500 mt-1">
-                Track orders, update statuses, view invoices, and see payment details.
-              </p>
+              <h1 className="text-2xl font-bold text-gray-900">Orders</h1>
+
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-2 w-full lg:w-auto">
-            <div className="relative w-full sm:w-72">
+          <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_9rem_9rem] gap-2 w-full lg:max-w-2xl">
+            <div className="relative col-span-2 sm:col-span-1">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500" />
               <Input
                 value={search}
                 onChange={(e) => {setPage(0);setSearch(e.target.value)}}
-                placeholder="Search order, customer, email, phone, trx..."
+                aria-label="Search orders" placeholder="Order, name, email, phone or TRX ID"
                 className="pl-9 bg-white"
               />
             </div>
 
             <Select value={filter} onValueChange={value=>{setPage(0);setFilter(value)}}>
-              <SelectTrigger className="w-full sm:w-52 bg-white">
+              <SelectTrigger aria-label="Filter by status" className="bg-white">
                 <SelectValue placeholder="Filter by Status" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All</SelectItem>
+                <SelectItem value="all">All statuses</SelectItem>
                 <SelectItem value="pending">Pending</SelectItem>
                 <SelectItem value="processing">Processing</SelectItem>
                 <SelectItem value="shipped">Shipped</SelectItem>
@@ -398,7 +397,7 @@ export default function OrdersManagement() {
             </Select>
 
             <Select value={sort} onValueChange={(v) => {setPage(0);setSort(v as SortKey)}}>
-              <SelectTrigger className="w-full sm:w-44 bg-white">
+              <SelectTrigger aria-label="Sort orders" className="bg-white">
                 <SelectValue placeholder="Sort" />
               </SelectTrigger>
               <SelectContent>
@@ -411,57 +410,62 @@ export default function OrdersManagement() {
           </div>
         </div>
 
-        {summary && <Pager page={page} change={setPage} total={summary.totalOrders}/>}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
           <Card className="shadow-sm border-l-4 border-l-blue-600">
-            <CardContent className="p-4 flex items-center justify-between">
+            <CardContent className="px-3 py-2 flex items-center justify-between [overflow-wrap:anywhere]">
               <div>
-                <p className="text-sm font-medium text-gray-500">Orders</p>
-                <h3 className="text-2xl font-bold text-gray-900">{kpis.totalOrders}</h3>
+                <p className="text-xs font-medium text-gray-600">Orders</p>
+                <h3 className="text-lg tabular-nums font-bold text-gray-900">{kpis.totalOrders}</h3>
               </div>
-              <ShoppingBag className="h-8 w-8 text-blue-600 opacity-20" />
+              <ShoppingBag className="hidden sm:block h-5 w-5 shrink-0 text-blue-600 opacity-70" />
             </CardContent>
           </Card>
 
           <Card className="shadow-sm border-l-4 border-l-green-600">
-            <CardContent className="p-4 flex items-center justify-between">
+            <CardContent className="px-3 py-2 flex items-center justify-between [overflow-wrap:anywhere]">
               <div>
-                <p className="text-sm font-medium text-gray-500">Gross delivered revenue</p>
-                <h3 className="text-2xl font-bold text-gray-900">{fmtBDT(kpis.revenue)}</h3>
+                <p className="text-xs font-medium text-gray-600">Gross delivered revenue</p>
+                <h3 className="text-lg tabular-nums font-bold text-gray-900">{fmtBDT(kpis.revenue)}</h3>
               </div>
-              <TrendingUp className="h-8 w-8 text-green-600 opacity-20" />
+              <TrendingUp className="hidden sm:block h-5 w-5 shrink-0 text-green-600 opacity-70" />
             </CardContent>
           </Card>
 
           <Card className="shadow-sm border-l-4 border-l-yellow-500">
-            <CardContent className="p-4 flex items-center justify-between">
+            <CardContent className="px-3 py-2 flex items-center justify-between [overflow-wrap:anywhere]">
               <div>
-                <p className="text-sm font-medium text-gray-500">Pending</p>
-                <h3 className="text-2xl font-bold text-gray-900">{kpis.pending}</h3>
+                <p className="text-xs font-medium text-gray-600">Pending</p>
+                <h3 className="text-lg tabular-nums font-bold text-gray-900">{kpis.pending}</h3>
               </div>
-              <Clock className="h-8 w-8 text-yellow-500 opacity-20" />
+              <Clock className="hidden sm:block h-5 w-5 shrink-0 text-yellow-500 opacity-70" />
             </CardContent>
           </Card>
 
           <Card className="shadow-sm border-l-4 border-l-purple-600">
-            <CardContent className="p-4 flex items-center justify-between">
+            <CardContent className="px-3 py-2 flex items-center justify-between [overflow-wrap:anywhere]">
               <div>
-                <p className="text-sm font-medium text-gray-500">Processing</p>
-                <h3 className="text-2xl font-bold text-gray-900">{kpis.processing}</h3>
+                <p className="text-xs font-medium text-gray-600">Processing</p>
+                <h3 className="text-lg tabular-nums font-bold text-gray-900">{kpis.processing}</h3>
               </div>
-              <Package className="h-8 w-8 text-purple-600 opacity-20" />
+              <Package className="hidden sm:block h-5 w-5 shrink-0 text-purple-600 opacity-70" />
             </CardContent>
           </Card>
         </div>
 
         {/* Table */}
         <Card className="shadow-sm border-gray-200 overflow-hidden">
-          <CardHeader className="bg-gray-50/50 border-b px-6 py-4">
-            <CardTitle className="text-base font-semibold text-gray-700 flex items-center gap-2">
-              <Package className="w-4 h-4" />
-              Orders <span className="text-gray-400 font-normal">({filtered.length})</span>
-            </CardTitle>
-          </CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 text-sm [&_nav]:mb-0 [&_nav]:gap-2 [&_nav]:text-xs">
+            {summary ? <Pager page={page} change={setPage} total={summary.totalOrders}/> : <strong>Orders</strong>}
+            <div className="flex items-center gap-3">
+              <span aria-live="polite" className="text-xs text-gray-600">{loading ? 'Loading…' : `${filtered.length} shown`}</span>
+              {(search || filter !== 'all' || sort !== 'newest') && (
+                <Button size="sm" variant="outline" onClick={() => {
+                  setSearch(''); setFilter('all'); setSort('newest'); setPage(0);
+                }}>Reset filters</Button>
+              )}
+            </div>
+          </div>
 
           <CardContent className="p-0">
             {loading ? (
@@ -478,19 +482,19 @@ export default function OrdersManagement() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs text-gray-500 uppercase bg-gray-50 border-b sticky top-0 z-10">
+                <table aria-label="Orders" className="block w-full text-sm text-left lg:table lg:table-fixed [overflow-wrap:anywhere]">
+                  <thead className="hidden lg:table-header-group text-xs text-gray-600 uppercase bg-gray-50 border-b sticky top-0 z-10">
                     <tr>
-                      <th className="px-6 py-3 font-medium w-[16%]">Order</th>
-                      <th className="px-6 py-3 font-medium w-[22%]">Customer</th>
-                      <th className="px-6 py-3 font-medium w-[26%]">Items</th>
-                      <th className="px-6 py-3 font-medium w-[14%] text-right">Total</th>
-                      <th className="px-6 py-3 font-medium w-[22%] text-right">Payment</th>
-                      <th className="px-6 py-3 font-medium w-[18%] text-right">Status</th>
+                      <th scope="col" className="px-3 py-2 font-semibold w-[14%]">Order</th>
+                      <th scope="col" className="px-3 py-2 font-semibold w-[20%]">Customer</th>
+                      <th scope="col" className="px-3 py-2 font-semibold w-[23%]">Items</th>
+                      <th scope="col" className="px-3 py-2 font-semibold w-[10%] text-right">Total</th>
+                      <th scope="col" className="px-3 py-2 font-semibold w-[17%] text-right">Payment</th>
+                      <th scope="col" className="px-3 py-2 font-semibold w-[16%] text-right">Status</th>
                     </tr>
                   </thead>
 
-                  <tbody className="divide-y divide-gray-100 bg-white">
+                  <tbody className="block lg:table-row-group divide-y divide-gray-200 bg-white">
                     {filtered.map((order) => {
                       const meta = statusMeta(order.status);
                       const orderLabel = order.order_number || order.id.slice(0, 8).toUpperCase();
@@ -500,11 +504,11 @@ export default function OrdersManagement() {
                       const phone = order.contact_number || order.profiles?.phone || 'N/A';
 
                       return (
-                        <tr key={order.id} className="hover:bg-gray-50/80 transition-colors">
+                        <tr key={order.id} className="grid grid-cols-2 gap-2 p-3 lg:table-row lg:p-0 hover:bg-gray-50 focus-within:bg-blue-50/40 [&>td]:min-w-0 [&>td]:align-top lg:[&>td]:px-3 lg:[&>td]:py-2">
                           {/* Order */}
-                          <td className="px-6 py-4 align-top">
+                          <td>
                             <div className="font-semibold text-gray-900">{orderLabel}</div>
-                            <div className="flex items-center gap-2 text-xs text-gray-500 mt-1">
+                            <div className="flex flex-wrap items-center gap-1 text-xs text-gray-600 mt-0.5">
                               <Calendar className="w-3 h-3" />
                               <span>{new Date(order.created_at).toLocaleDateString()}</span>
                               <span className="text-gray-300">•</span>
@@ -513,33 +517,33 @@ export default function OrdersManagement() {
                           </td>
 
                           {/* Customer */}
-                          <td className="px-6 py-4 align-top">
-                            <div className="flex items-start gap-3">
-                              <div className="h-9 w-9 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center font-bold text-xs">
+                          <td className="col-span-2">
+                            <div className="flex items-start gap-2">
+                              <div className="h-7 w-7 shrink-0 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center font-bold text-xs">
                                 {(customerName || 'U').charAt(0).toUpperCase()}
                               </div>
                               <div className="min-w-0">
                                 <div className="font-semibold text-gray-900 flex items-center gap-2">
                                   <User className="w-3.5 h-3.5 text-gray-400" />
-                                  <span className="truncate">{customerName}</span>
+                                  <span className="break-words">{customerName}</span>
                                 </div>
-                                <div className="text-xs text-gray-500 flex items-center gap-2 mt-1">
+                                <div className="text-xs text-gray-600 flex items-center gap-1">
                                   <Mail className="w-3.5 h-3.5 text-gray-400" />
-                                  <span className="truncate max-w-[260px]">{email}</span>
+                                  {email === 'N/A' ? email : <a className="break-all hover:underline" href={`mailto:${email}`}>{email}</a>}
                                 </div>
-                                <div className="text-xs text-gray-500 flex items-center gap-2 mt-1">
+                                <div className="text-xs text-gray-600 flex items-center gap-1">
                                   <Phone className="w-3.5 h-3.5 text-gray-400" />
-                                  <span className="truncate">{phone}</span>
+                                  {phone === 'N/A' ? phone : <a className="text-blue-800 hover:underline" href={`tel:${phone}`}>{phone}</a>}
                                 </div>
                               </div>
                             </div>
                           </td>
 
                           {/* Items */}
-                          <td className="px-6 py-4 align-top">
+                          <td className="col-span-2">
                             {order.order_items && order.order_items.length > 0 ? (
                               <div className="space-y-1">
-                                {order.order_items.slice(0, 3).map((item) => {
+                                {order.order_items.slice(0, expanded.has(order.id) ? undefined : 1).map((item) => {
                                   const meta = [
                                     item.color_name ? `Color: ${item.color_name}` : null,
                                     item.size ? `Size: ${item.size}` : null,
@@ -548,7 +552,7 @@ export default function OrdersManagement() {
                                     .join(' • ');
                                   return (
                                     <div key={item.id} className="flex items-start gap-2 text-sm">
-                                      <div className="w-1.5 h-1.5 rounded-full bg-blue-400 mt-2" />
+                                      <div className="w-1.5 h-1.5 shrink-0 rounded-full bg-blue-400 mt-2" />
                                       <div>
                                         <div className="font-medium text-gray-800">{item.product_name}</div>
                                         <div className="text-gray-500 text-xs">
@@ -559,10 +563,17 @@ export default function OrdersManagement() {
                                     </div>
                                   );
                                 })}
-                                {order.order_items.length > 3 && (
-                                  <div className="text-xs text-gray-500 mt-1">
-                                    + {order.order_items.length - 3} more items
-                                  </div>
+                                {order.order_items.length > 1 && (
+                                  <button type="button" aria-expanded={expanded.has(order.id)}
+                                    className="min-h-7 text-xs font-medium text-blue-800 hover:underline"
+                                    onClick={() => setExpanded(previous => {
+                                      const next = new Set(previous);
+                                      if (next.has(order.id)) next.delete(order.id);
+                                      else next.add(order.id);
+                                      return next;
+                                    })}>
+                                    {expanded.has(order.id) ? 'Show less' : `Show all ${order.order_items.length} items`}
+                                  </button>
                                 )}
                               </div>
                             ) : (
@@ -571,12 +582,12 @@ export default function OrdersManagement() {
                           </td>
 
                           {/* Total */}
-                          <td className="px-6 py-4 align-top text-right">
+                          <td className="col-start-2 row-start-1 text-right">
                             <div className="font-bold text-blue-900">{fmtBDT(total)}</div>
                           </td>
 
                           {/* Payment */}
-                          <td className="px-6 py-4 align-top text-right">
+                          <td className="col-span-2 lg:text-right">
                             {order.payment_method==='bKash delivery advance + COD' && <div className="mb-2 space-y-1 rounded-lg bg-amber-50 p-2 text-xs text-amber-950">
                               <p>Delivery advance {fmtBDT(Number(order.shipping_cost))}</p>
                               <p>Collect {fmtBDT(total-Number(order.shipping_cost))} on delivery</p>
@@ -597,16 +608,17 @@ export default function OrdersManagement() {
                           </td>
 
                           {/* Status + actions */}
-                          <td className="px-6 py-4 align-top text-right">
-                            <div className="flex flex-col gap-2 items-end">
+                          <td className="col-span-2 text-right">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 lg:flex-col lg:items-end lg:border-0 lg:pt-0">
                               <Select
                                 value={order.status}
                                 onValueChange={(value) => handleStatusChange(order.id, value, order.profiles?.email)}
                               >
                                 <SelectTrigger
-                                  className={`w-[150px] h-9 text-xs font-semibold border capitalize ${meta.cls}`}
+                                  aria-label={`Status for ${orderLabel}`}
+                                  className={`w-36 lg:w-full lg:max-w-40 h-9 text-xs font-semibold border capitalize ${meta.cls}`}
                                 >
-                                  <SelectValue />
+                                  <SelectValue>{meta.label}</SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="pending">Pending</SelectItem>
@@ -617,22 +629,11 @@ export default function OrdersManagement() {
                                 </SelectContent>
                               </Select>
 
-                              <div className="flex gap-2">
-                                <Link href={`/invoice/${order.id}`}>
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-9 text-xs hover:bg-blue-50 hover:text-blue-700"
-                                  >
-                                    <Eye className="w-3.5 h-3.5 mr-1.5" />
-                                    Invoice
-                                  </Button>
-                                </Link>
-
-                                <Badge variant="outline" className="h-9 px-3 flex items-center">
-                                  {meta.label}
-                                </Badge>
-                              </div>
+                              <Link href={`/invoice/${order.id}`} prefetch={false}
+                                aria-label={`Invoice for ${orderLabel}`}
+                                className="inline-flex min-h-8 items-center gap-1 rounded px-2 text-xs font-medium text-blue-800 hover:bg-blue-50 hover:underline">
+                                <Eye className="h-4 w-4" /> Invoice
+                              </Link>
                             </div>
                           </td>
                         </tr>
