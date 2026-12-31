@@ -1,3 +1,5 @@
+import { requiresAdvance, bkashAvailable, advanceMethod } from '@/lib/cart/payment-policy';
+import { createHash, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
@@ -16,6 +18,8 @@ type GuestPayload = {
 
 type Payload = {
   items: ItemPayload[];
+  expectedTotal?: number;
+  expectedAdvance?: number;
   deliveryLocation: 'inside' | 'outside';
   shippingSpeed?: 'standard' | 'express';
   discountCode?: string | null;
@@ -50,6 +54,10 @@ function rateLimit(ip: string, limit = 20, windowMs = 10 * 60 * 1000) {
   const map: Map<string, { count: number; reset: number }> = g.__place_order_rl;
 
   const now = Date.now();
+  if (map.size > 5000) {
+    for (const [key, entry] of map) if (entry.reset < now) map.delete(key);
+    if (map.size > 10000 && !map.has(ip)) return { ok: false as const, retryAfterMs: windowMs };
+  }
   const existing = map.get(ip);
 
   if (!existing || existing.reset < now) {
@@ -106,9 +114,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, message: 'Cart is empty.' }, { status: 400 });
     }
 
+    if (items.length > 200 || !['cod','bkash'].includes(body.paymentMethod) ||
+        !['inside','outside'].includes(body.deliveryLocation)) {
+      return NextResponse.json({ ok: false, message: 'Check your delivery area, cart and payment method.' }, { status: 400 });
+    }
     const quantities = new Map<string, number>();
     for (const item of items) {
-      if (typeof item?.product_id !== 'string' || !item.product_id || !Number.isSafeInteger(item.quantity) || item.quantity < 1) {
+      if (typeof item?.product_id !== 'string' || !item.product_id || !Number.isSafeInteger(item.quantity) || item.quantity < 1 || item.quantity > 10000 || String(item.size ?? '').length > 120) {
         return NextResponse.json({ ok: false, message: 'Invalid item or quantity.' }, { status: 400 });
       }
       quantities.set(item.product_id, (quantities.get(item.product_id) || 0) + item.quantity);
@@ -117,7 +129,10 @@ export async function POST(req: Request) {
     // Payment validation
     const paymentMethod = body.paymentMethod === 'bkash' ? 'bkash' : 'cod';
     const trxId = String(body.trxId ?? '').trim();
-    if (paymentMethod === 'bkash' && !trxId) {
+    if (paymentMethod === 'bkash' && !bkashAvailable) {
+      return NextResponse.json({ ok: false, message: 'bKash is currently unavailable.' }, { status: 400 });
+    }
+    if (paymentMethod === 'bkash' && !/^[A-Za-z0-9]{6,32}$/.test(trxId)) {
       return NextResponse.json({ ok: false, message: 'TRX ID is required for bKash.' }, { status: 400 });
     }
 
@@ -188,12 +203,24 @@ export async function POST(req: Request) {
       }
     }
 
+    const request_key = req.headers.get('Idempotency-Key') || randomUUID();
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(request_key)) {
+      return NextResponse.json({ ok: false, message: 'Invalid submission ID.' }, { status: 400 });
+    }
+    const signature = createHash('sha256').update(JSON.stringify([userId, body])).digest('hex');
+    const receipt = await supabaseAdmin.rpc('checkout_receipt', { request_key, signature });
+    const legacy = receipt.error?.code === 'PGRST202';
+    if (receipt.error && !legacy) {
+      return NextResponse.json({ ok: false, message: 'Could not confirm your checkout. Retry shortly.' }, { status: 503 });
+    }
+    if (receipt.data) return NextResponse.json({ok:true, orderId: receipt.data.id, orderNumber: receipt.data.order_number, replayed:true});
+
     // Products server-side
     const productIds = Array.from(quantities.keys());
 
     const { data: products, error: prodErr } = await supabaseAdmin
       .from('products')
-      .select('id, name, sku, price, stock_quantity, color_name')
+      .select('id, name, sku, price, stock_quantity, color_name, category:categories(name)')
       .eq('is_active', true)
       .eq('approval_status', 'approved')
       .in('id', productIds);
@@ -318,14 +345,27 @@ export async function POST(req: Request) {
     const shippingCost = baseShipping + expressSurcharge;
     const total = Math.max(0, subtotal - discountAmount) + shippingCost;
 
+    const advance = requiresAdvance(orderItems.map(line => ({
+      category: productMap.get(line.product_id)?.category?.name, price: line.unit_price, quantity: line.quantity,
+    })));
+    if (advance && paymentMethod !== 'bkash') {
+      return NextResponse.json({ok:false,message:'The delivery charge must be paid in advance via bKash.'},{status:400});
+    }
+    const dueNow = advance ? shippingCost : paymentMethod === 'bkash' ? total : 0;
+    if ((body.expectedTotal != null && Math.abs(body.expectedTotal-total)>0.005) ||
+        (body.expectedAdvance != null && Math.abs(body.expectedAdvance-dueNow)>0.005)) {
+      return NextResponse.json({ok:false,message:'Your total changed. Refresh your cart and check the amount before paying.'},{status:409});
+    }
+    if (paymentMethod === 'bkash' && legacy) {
+      const previous = await supabaseAdmin.from('orders').select('id').ilike('payment_trx_id',trxId).limit(1);
+      if (previous.error || previous.data?.length) return NextResponse.json({ok:false,message:'Cannot accept this transaction. Contact support.'},{status:409});
+    }
     const orderNumber = makeOrderNumber();
 
-    const finalPaymentMethod = paymentMethod === 'cod' ? 'Cash on Delivery' : 'bKash';
+    const finalPaymentMethod = advance ? advanceMethod : paymentMethod === 'cod' ? 'Cash on Delivery' : 'bKash';
     const finalPaymentStatus = 'pending';
 
-    const { data: order, error: orderErr } = await supabaseAdmin
-      .from('orders')
-      .insert({
+    const details = {
         user_id: userId,
         order_number: orderNumber,
         status: 'pending',
@@ -345,12 +385,28 @@ export async function POST(req: Request) {
         shipping_address: shippingAddress,
         customer_name: customerName,
 
-        notes: `Shipping: ${shippingSpeed === 'express' ? 'Express' : 'Standard'} • Area: ${deliveryLocation === 'inside' ? 'Inside Dhaka' : 'Outside Dhaka'}${body.orderNote ? ` • Customer note: ${String(body.orderNote).slice(0, 500)}` : ''}`,
+        notes: `${advance ? 'Verify bKash delivery advance ৳' + shippingCost + ' • Collect ৳' + (total-shippingCost) + ' on delivery • ' : ''}Shipping: ${shippingSpeed === 'express' ? 'Express' : 'Standard'} • Area: ${deliveryLocation === 'inside' ? 'Inside Dhaka' : 'Outside Dhaka'}${body.orderNote ? ` • Customer note: ${String(body.orderNote).slice(0, 500)}` : ''}`,
 
         payment_method: finalPaymentMethod,
         payment_status: finalPaymentStatus,
         payment_trx_id: paymentMethod === 'bkash' ? trxId : null,
-      })
+    };
+
+    if (!legacy) {
+      const { data, error } = await supabaseAdmin.rpc('submit_checkout', {
+        request_key, signature, details, lines: orderItems, voucher: voucherRow,
+      });
+      if (error || !data) {
+        const conflict = error?.code === 'P0001';
+        return NextResponse.json({ ok: false, message: conflict
+          ? 'Availability, price, voucher or transaction changed. Check your order before trying again.'
+          : 'Could not confirm your order. Retry with the same details.' }, {status: conflict ? 409 : 503});
+      }
+      return NextResponse.json({ok:true, orderId:data.id, orderNumber:data.order_number, replayed:data.replayed});
+    }
+
+    // Compatibility only for stores without the checkout migration.
+    const { data: order, error: orderErr } = await supabaseAdmin.from('orders').insert(details)
       .select('id, order_number')
       .single();
 

@@ -5,7 +5,7 @@ export function categorySlug(slug: string): string {
 }
 
 const reserved = new Set([
-  'about', 'admin', 'api', 'apple-accessories', 'auth', 'blog', 'cart', 'categories',
+  'about', 'admin', 'api', 'apple-accessories', 'auth', 'blog', 'brands', 'cart', 'categories',
   'compare', 'dashboard', 'faq', 'featured', 'invoice', 'login', 'privacy', 'products',
   'register', 'returns', 'sell', 'seller', 'support', 'terms', 'thunderbolt-docks',
   'track-order', 'usb-c-hubs-for-macbook', 'wishlist', ...Object.keys(aliases),

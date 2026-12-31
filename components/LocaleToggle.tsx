@@ -1,31 +1,19 @@
 'use client';
 
-import Link from 'next/link';
-import {usePathname} from 'next/navigation';
-
-function getLocale(pathname: string) {
-  const m = pathname.match(/^\/(bn|en)(\/|$)/);
-  return (m?.[1] as 'bn' | 'en') || 'bn';
-}
-
-function replaceLocale(pathname: string, nextLocale: 'bn' | 'en') {
-  const rest = pathname.replace(/^\/(bn|en)(?=\/|$)/, '');
-  return `/${nextLocale}${rest || ''}`;
-}
+import { useLocale } from '@/components/locale-provider';
 
 export default function LocaleToggle() {
-  const pathname = usePathname();
-  const current = getLocale(pathname);
-  const next = current === 'bn' ? 'en' : 'bn';
-
+  const { language, switchLanguage } = useLocale();
+  const bangla = language === 'bn';
   return (
-    <Link
-      href={replaceLocale(pathname, next)}
-      className="inline-flex items-center gap-2 rounded-full border bg-white px-3 py-1.5 text-xs font-semibold shadow-sm hover:bg-gray-50"
+    <button
+      type="button"
+      onClick={switchLanguage}
+      lang={bangla ? 'en' : 'bn'}
+      aria-label={bangla ? 'English' : 'বাংলা'}
+      className="min-h-9 min-w-10 rounded-lg border border-white/50 px-1.5 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2"
     >
-      <span className={current === 'en' ? 'text-blue-700' : 'text-gray-500'}>EN</span>
-      <span className="text-gray-300">/</span>
-      <span className={current === 'bn' ? 'text-blue-700' : 'text-gray-500'}>BN</span>
-    </Link>
+      {bangla ? 'EN' : 'বাংলা'}
+    </button>
   );
 }

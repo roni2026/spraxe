@@ -1,5 +1,8 @@
 'use client';
 
+import { checkLoginCooldown, clearLoginCooldown } from '@/lib/auth/login-cooldown';
+import { useLocale } from '@/components/locale-provider';
+
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { panelAccess } from '@/lib/auth/panel-access';
@@ -42,6 +45,7 @@ function normalizeCode(v: string) {
 }
 
 export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
+  const { t } = useLocale();
   const { toast } = useToast();
   const router = useRouter();
 
@@ -115,23 +119,25 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
     const password = signInPassword.trim();
 
     if (!email || !password) {
-      toast({ title: 'Missing information', description: 'Enter email and password.', variant: 'destructive' });
+      toast({ title: t("Missing information"), description: 'Enter email and password.', variant: 'destructive' });
       return;
     }
     if (!isValidEmail(email)) {
-      toast({ title: 'Invalid email', description: 'Please enter a valid email address.', variant: 'destructive' });
+      toast({ title: t("Invalid email"), description: t("Please enter a valid email address."), variant: 'destructive' });
       return;
     }
 
     setLoading(true);
     try {
+      checkLoginCooldown('password');
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
+      clearLoginCooldown('password');
 
       if (data.user) {
         const { data: p } = await supabase.from('profiles').select('role').eq('id', data.user.id).maybeSingle();
 
-        toast({ title: 'Welcome!', description: 'Logged in successfully.' });
+        toast({ title: t("Welcome!"), description: t("Logged in successfully.") });
 
         onOpenChange(false);
         setSignInEmail('');
@@ -142,7 +148,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
         else router.refresh();
       }
     } catch (error: any) {
-      toast({ title: 'Login failed', description: error?.message || 'Please try again.', variant: 'destructive' });
+      toast({ title: t("Login failed"), description: error?.message || 'Please try again.', variant: 'destructive' });
     } finally {
       setLoading(false);
     }
@@ -154,15 +160,15 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
     const password = signUpPassword;
 
     if (!name || !email || !password) {
-      toast({ title: 'Missing information', description: 'Fill in all fields.', variant: 'destructive' });
+      toast({ title: t("Missing information"), description: 'Fill in all fields.', variant: 'destructive' });
       return;
     }
     if (!isValidEmail(email)) {
-      toast({ title: 'Invalid email', description: 'Please enter a valid email address.', variant: 'destructive' });
+      toast({ title: t("Invalid email"), description: t("Please enter a valid email address."), variant: 'destructive' });
       return;
     }
     if (password.length < 8) {
-      toast({ title: 'Weak password', description: 'Password must be at least 8 characters.', variant: 'destructive' });
+      toast({ title: t("Weak password"), description: t("Password must be at least 8 characters."), variant: 'destructive' });
       return;
     }
 
@@ -178,13 +184,13 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
 
       setIsVerifying(true);
       setCooldown(30);
-      toast({ title: 'Check your email', description: 'We sent you an 8-digit verification code.' });
+      toast({ title: t("Check your email"), description: 'We sent you an 8-digit verification code.' });
     } catch (error: any) {
       const msg = String(error?.message || '');
       if (msg.toLowerCase().includes('already') || error?.status === 422) {
         toast({
           title: 'Account exists',
-          description: 'You already have an account. Please sign in.',
+          description: t("You already have an account. Please sign in."),
           variant: 'destructive',
         });
         setActiveTab('signin');
@@ -201,16 +207,17 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
     const token = normalizeCode(code);
 
     if (!email || !isValidEmail(email)) {
-      toast({ title: 'Invalid email', description: 'Go back and enter a valid email.', variant: 'destructive' });
+      toast({ title: t("Invalid email"), description: 'Go back and enter a valid email.', variant: 'destructive' });
       return;
     }
     if (token.length !== 8) {
-      toast({ title: 'Invalid code', description: 'Enter the 8-digit verification code.', variant: 'destructive' });
+      toast({ title: t("Invalid code"), description: 'Enter the 8-digit verification code.', variant: 'destructive' });
       return;
     }
 
     setLoading(true);
     try {
+      checkLoginCooldown('code');
       const { data, error } = await supabase.auth.verifyOtp({
         email,
         token,
@@ -218,6 +225,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
       });
 
       if (error) throw error;
+      clearLoginCooldown('code');
 
       if (data.user) {
         // Upsert profile safely (works even if a trigger creates a row)
@@ -234,7 +242,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
         }
       }
 
-      toast({ title: 'Success', description: 'Account verified. You are now logged in!' });
+      toast({ title: t("Success"), description: 'Account verified. You are now logged in!' });
 
       onOpenChange(false);
       setSignUpEmail('');
@@ -246,7 +254,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
       router.refresh();
     } catch (error: any) {
       toast({
-        title: 'Verification failed',
+        title: t("Verification failed"),
         description: error?.message || 'Please check the code and try again.',
         variant: 'destructive',
       });
@@ -258,7 +266,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
   const handleResend = async () => {
     const email = signUpEmail.trim();
     if (!isValidEmail(email)) {
-      toast({ title: 'Invalid email', description: 'Please enter a valid email.', variant: 'destructive' });
+      toast({ title: t("Invalid email"), description: 'Please enter a valid email.', variant: 'destructive' });
       return;
     }
     if (cooldown > 0) return;
@@ -293,7 +301,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-bold text-blue-100">
                 <Sparkles className="h-4 w-4 text-blue-200" />
-                SPRAXE ACCOUNT
+                {t("SPRAXE ACCOUNT")}
               </div>
               <DialogTitle className="mt-2 text-xl font-extrabold tracking-tight">{title}</DialogTitle>
               <DialogDescription className="mt-1 text-blue-100/80">{description}</DialogDescription>
@@ -311,10 +319,10 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
             {!isVerifying && (
               <TabsList className="grid w-full grid-cols-2 rounded-xl bg-gray-100 p-1">
                 <TabsTrigger value="signin" className="rounded-lg">
-                  Sign In
+                  {t("Sign In")}
                 </TabsTrigger>
                 <TabsTrigger value="signup" className="rounded-lg">
-                  Sign Up
+                  {t("Sign Up")}
                 </TabsTrigger>
               </TabsList>
             )}
@@ -322,7 +330,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
             {/* SIGN IN */}
             <TabsContent value="signin" className="space-y-4 mt-4">
               <div className="space-y-2">
-                <Label htmlFor="signin-email">Email</Label>
+                <Label htmlFor="signin-email">{t("Email")}</Label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
@@ -338,7 +346,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="signin-password">Password</Label>
+                <Label htmlFor="signin-password">{t("Password")}</Label>
                 <div className="relative">
                   <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
@@ -355,7 +363,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
                     type="button"
                     onClick={() => setShowPassword((s) => !s)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t("Hide password") : t("Show password")}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -368,7 +376,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
                 className="w-full h-11 rounded-xl bg-blue-900 hover:bg-blue-800 font-bold"
               >
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Sign In
+                {t("Sign In")}
               </Button>
 
               <Divider />
@@ -381,7 +389,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
                 disabled={loading}
               >
                 <GoogleIcon />
-                Continue with Google
+                {t("Continue with Google")}
               </Button>
             </TabsContent>
 
@@ -395,16 +403,16 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
                         <Mail className="h-5 w-5" />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-extrabold text-gray-900">Verification required</div>
+                        <div className="font-extrabold text-gray-900">{t("Verification required")}</div>
                         <div className="text-sm text-gray-600 mt-0.5">
-                          Enter the <b>8-digit code</b> sent to <b className="break-all">{signUpEmail}</b>
+                          {t("Enter the")} <b>{t("8-digit code")}</b> {t("sent to")} <b className="break-all">{signUpEmail}</b>
                         </div>
                       </div>
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="code">Verification Code</Label>
+                    <Label htmlFor="code">{t("Verification Code")}</Label>
                     <Input
                       id="code"
                       inputMode="numeric"
@@ -422,7 +430,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
                     className="w-full h-11 rounded-xl bg-blue-900 hover:bg-blue-800 font-bold"
                   >
                     {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                    Verify & Login
+                    {t("Verify & Login")}
                   </Button>
 
                   <div className="flex items-center justify-between gap-2">
@@ -433,7 +441,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
                       disabled={loading}
                     >
                       <ArrowLeft className="mr-2 h-4 w-4" />
-                      Back
+                      {t("Back")}
                     </Button>
 
                     <Button
@@ -442,14 +450,14 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
                       className="rounded-xl"
                       disabled={loading || cooldown > 0}
                     >
-                      {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend Code'}
+                      {cooldown > 0 ? `Resend in ${cooldown}s` : t("Resend Code")}
                     </Button>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="signup-name">Full Name</Label>
+                    <Label htmlFor="signup-name">{t("Full Name")}</Label>
                     <Input
                       id="signup-name"
                       type="text"
@@ -462,7 +470,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="signup-email">Email</Label>
+                    <Label htmlFor="signup-email">{t("Email")}</Label>
                     <div className="relative">
                       <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                       <Input
@@ -478,7 +486,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="signup-password">Password</Label>
+                    <Label htmlFor="signup-password">{t("Password")}</Label>
                     <div className="relative">
                       <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                       <Input
@@ -495,12 +503,12 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
                         type="button"
                         onClick={() => setShowPassword((s) => !s)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                        aria-label={showPassword ? t("Hide password") : t("Show password")}
                       >
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
-                    <p className="text-xs text-gray-500">At least 8 characters</p>
+                    <p className="text-xs text-gray-500">{t("At least 8 characters")}</p>
                   </div>
 
                   <Button
@@ -511,7 +519,7 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
                     {loading ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Creating...
+                        {t("Creating...")}
                       </>
                     ) : (
                       'Create Account'
@@ -528,11 +536,11 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
                     disabled={loading}
                   >
                     <GoogleIcon />
-                    Continue with Google
+                    {t("Continue with Google")}
                   </Button>
 
                   <div className="text-xs text-gray-500 text-center leading-relaxed">
-                    By continuing, you agree to our <b>Terms</b> and <b>Privacy Policy</b>.
+                    {t("By continuing, you agree to our")} <b>{t("Terms")}</b> {t("and")} <b>{t("Privacy Policy")}</b>.
                   </div>
                 </div>
               )}
@@ -545,11 +553,12 @@ export function EmailAuthDialog({ open, onOpenChange }: EmailAuthDialogProps) {
 }
 
 function Divider() {
+  const { t } = useLocale();
   return (
     <div className="relative py-2">
       <Separator className="my-4" />
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="bg-white px-2 text-xs text-gray-500">OR</span>
+        <span className="bg-white px-2 text-xs text-gray-500">{t("OR")}</span>
       </div>
     </div>
   );

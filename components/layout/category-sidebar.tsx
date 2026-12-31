@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale } from '@/components/locale-provider';
+
 import { categorySlug } from '@/lib/seo/categories';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -26,6 +28,7 @@ type CategoryLite = Pick<
 
 type CatNode = CategoryLite & { children: CategoryLite[] };
 export function CategorySidebar({ isOpen, onClose }: CategorySidebarProps) {
+  const { t } = useLocale();
   const [categories, setCategories] = useState<CategoryLite[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -147,7 +150,7 @@ export function CategorySidebar({ isOpen, onClose }: CategorySidebarProps) {
         ref={sidebarRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Category menu"
+        aria-label={t("Category menu")}
         className={`
           fixed top-0 left-0 z-50 h-full w-[340px] max-w-[90vw]
           transform-gpu will-change-transform transition-transform duration-300 ease-out
@@ -159,14 +162,14 @@ export function CategorySidebar({ isOpen, onClose }: CategorySidebarProps) {
           <div className="px-4 py-4 border-b bg-gradient-to-b from-gray-50 to-white">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-extrabold text-gray-900 leading-tight">Shop by Category</h2>
-                <p className="text-xs text-gray-500 mt-0.5">Find products faster</p>
+                <h2 className="text-lg font-extrabold text-gray-900 leading-tight">{t("Shop by Category")}</h2>
+                <p className="text-xs text-gray-500 mt-0.5">{t("Find products faster")}</p>
               </div>
 
               <button
                 onClick={onClose}
                 className="h-9 w-9 inline-flex items-center justify-center rounded-lg hover:bg-gray-100 transition"
-                aria-label="Close category sidebar"
+                aria-label={t("Close category sidebar")}
               >
                 <X className="h-5 w-5 text-gray-600" />
               </button>
@@ -179,7 +182,7 @@ export function CategorySidebar({ isOpen, onClose }: CategorySidebarProps) {
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search categories..."
+                  placeholder={t("Search categories...")}
                   className="w-full h-10 pl-9 pr-3 rounded-xl border border-gray-200 bg-white text-sm
                              outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
                 />
@@ -201,14 +204,14 @@ export function CategorySidebar({ isOpen, onClose }: CategorySidebarProps) {
                   <div className="mx-auto w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center">
                     <Package className="w-6 h-6 text-gray-400" />
                   </div>
-                  <div className="mt-3 font-semibold text-gray-900">No categories found</div>
-                  <div className="text-sm text-gray-500 mt-1">Try a different keyword.</div>
+                  <div className="mt-3 font-semibold text-gray-900">{t("No categories found")}</div>
+                  <div className="text-sm text-gray-500 mt-1">{t("Try a different keyword.")}</div>
                   {q && (
                     <button
                       onClick={() => setQuery('')}
                       className="mt-4 text-sm font-semibold text-blue-700 hover:text-blue-900"
                     >
-                      Clear search
+                      {t("Clear search")}
                     </button>
                   )}
                 </div>
@@ -288,7 +291,7 @@ export function CategorySidebar({ isOpen, onClose }: CategorySidebarProps) {
               onClick={onClose}
               className="w-full inline-flex items-center justify-center rounded-xl bg-blue-900 px-4 py-3 text-sm font-bold text-white hover:bg-blue-800 transition"
             >
-              Browse All Products
+              {t("Browse All Products")}
             </Link>
           </div>
         </div>

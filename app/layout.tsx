@@ -5,6 +5,7 @@ import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import { Suspense } from 'react';
+import { LocaleProvider } from '@/components/locale-provider';
 import { AuthProvider } from '@/lib/auth/auth-context';
 import { CartProvider } from '@/lib/cart/cart-context';
 import { CompareProvider } from '@/lib/compare/compare-context';
@@ -173,6 +174,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
 
 
+        <LocaleProvider>
         <AuthProvider>
           <CartProvider>
             <WishlistProvider>
@@ -187,6 +189,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </WishlistProvider>
           </CartProvider>
         </AuthProvider>
+        </LocaleProvider>
       </body>
     </html>
   );

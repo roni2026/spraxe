@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Pager } from '../pager';
+import { useEffect, useRef, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
@@ -50,6 +51,8 @@ interface Order {
   created_at: string;
   contact_number: string;
 
+  advance_verified_at?: string;
+  shipping_cost?: number;
   payment_method: string | null;
   payment_status: string | null;
 
@@ -195,7 +198,10 @@ export default function OrdersManagement() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [summary,setSummary]=useState<{totalOrders:number;pending:number;processing:number;revenue:number}|null>(null);
   const [filter, setFilter] = useState('all');
+  const [page,setPage]=useState(0);
+  const latest=useRef(0);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortKey>('newest');
 
@@ -204,13 +210,25 @@ export default function OrdersManagement() {
       router.push('/');
       return;
     }
-    fetchOrders();
+    const timer = setTimeout(fetchOrders,250);
+    return ()=>{clearTimeout(timer);latest.current++};
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, profile, filter]);
+  }, [user?.id, authorized, filter, page, search, sort]);
 
   const fetchOrders = async () => {
     setLoading(true);
 
+    const request=++latest.current;
+    const result=await supabase.rpc('staff_orders_page',{term:search.trim(),state_filter:filter,ordering:sort,page_num:page});
+    if (request!==latest.current) return;
+    if (!result.error) {
+      setOrders(result.data.rows); setSummary(result.data); setLoading(false); return;
+    }
+    if (result.error.code!=='PGRST202') {
+      toast({title:'Unable to retrieve orders',description:result.error.message,variant:'destructive'});
+      setLoading(false); return;
+    }
+    setSummary(null);
     let query = supabase
       .from('orders')
       .select(
@@ -226,7 +244,7 @@ export default function OrdersManagement() {
         contact_number,
         payment_method,
         payment_status,
-        payment_trx_id,
+        payment_trx_id, shipping_cost,
         profiles ( full_name, email, phone ),
         order_items ( id, product_name, quantity, size, color_name )
       `
@@ -236,6 +254,7 @@ export default function OrdersManagement() {
     if (filter !== 'all') query = query.eq('status', filter);
 
     const { data, error } = await query;
+    if (request!==latest.current) return;
 
     if (error) {
       console.error('Supabase Fetch Error:', error);
@@ -252,6 +271,10 @@ export default function OrdersManagement() {
   };
 
   const handleStatusChange = async (orderId: string, newStatus: string, customerEmail?: string) => {
+    const target = orders.find(o => o.id === orderId);
+    if(target?.payment_method==='bKash delivery advance + COD' && !target.advance_verified_at && !['pending','cancelled','canceled'].includes(newStatus)){
+      toast({title:'Verify the delivery advance first',variant:'destructive'}); return;
+    }
     const { error } = await supabase.from('orders').update({ status: newStatus }).eq('id', orderId);
 
     if (error) {
@@ -279,6 +302,7 @@ export default function OrdersManagement() {
   };
 
   const filtered = useMemo(() => {
+    if (summary) return orders;
     const q = search.trim().toLowerCase();
     const list = orders.filter((o) => {
       if (!q) return true;
@@ -315,15 +339,16 @@ export default function OrdersManagement() {
     });
 
     return list;
-  }, [orders, search, sort]);
+  }, [orders, search, sort, summary]);
 
   const kpis = useMemo(() => {
+    if (summary) return summary;
     const totalOrders = orders.length;
-    const revenue = orders.reduce((sum, o) => sum + Number(o.total || o.total_amount || 0), 0);
+    const revenue = orders.filter(o=>o.status==="delivered").reduce((sum, o) => sum + Number(o.total || o.total_amount || 0), 0);
     const pending = orders.filter((o) => o.status === 'pending').length;
     const processing = orders.filter((o) => o.status === 'processing').length;
     return { totalOrders, revenue, pending, processing };
-  }, [orders]);
+  }, [orders,summary]);
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-b from-gray-50 via-white to-gray-50">
@@ -352,13 +377,13 @@ export default function OrdersManagement() {
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500" />
               <Input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {setPage(0);setSearch(e.target.value)}}
                 placeholder="Search order, customer, email, phone, trx..."
                 className="pl-9 bg-white"
               />
             </div>
 
-            <Select value={filter} onValueChange={setFilter}>
+            <Select value={filter} onValueChange={value=>{setPage(0);setFilter(value)}}>
               <SelectTrigger className="w-full sm:w-52 bg-white">
                 <SelectValue placeholder="Filter by Status" />
               </SelectTrigger>
@@ -372,7 +397,7 @@ export default function OrdersManagement() {
               </SelectContent>
             </Select>
 
-            <Select value={sort} onValueChange={(v) => setSort(v as any)}>
+            <Select value={sort} onValueChange={(v) => {setPage(0);setSort(v as SortKey)}}>
               <SelectTrigger className="w-full sm:w-44 bg-white">
                 <SelectValue placeholder="Sort" />
               </SelectTrigger>
@@ -386,7 +411,7 @@ export default function OrdersManagement() {
           </div>
         </div>
 
-        {/* KPI row */}
+        {summary && <Pager page={page} change={setPage} total={summary.totalOrders}/>}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
           <Card className="shadow-sm border-l-4 border-l-blue-600">
             <CardContent className="p-4 flex items-center justify-between">
@@ -401,7 +426,7 @@ export default function OrdersManagement() {
           <Card className="shadow-sm border-l-4 border-l-green-600">
             <CardContent className="p-4 flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-gray-500">Revenue</p>
+                <p className="text-sm font-medium text-gray-500">Gross delivered revenue</p>
                 <h3 className="text-2xl font-bold text-gray-900">{fmtBDT(kpis.revenue)}</h3>
               </div>
               <TrendingUp className="h-8 w-8 text-green-600 opacity-20" />
@@ -552,6 +577,17 @@ export default function OrdersManagement() {
 
                           {/* Payment */}
                           <td className="px-6 py-4 align-top text-right">
+                            {order.payment_method==='bKash delivery advance + COD' && <div className="mb-2 space-y-1 rounded-lg bg-amber-50 p-2 text-xs text-amber-950">
+                              <p>Delivery advance {fmtBDT(Number(order.shipping_cost))}</p>
+                              <p>Collect {fmtBDT(total-Number(order.shipping_cost))} on delivery</p>
+                              {order.advance_verified_at ? <strong>Advance verified</strong> :
+                                <button className="underline" onClick={async()=>{
+                                  if(!window.confirm('Have you matched the transaction ID and delivery amount against the bKash statement?'))return;
+                                  const result=await supabase.from('orders').update({advance_verified_at:new Date().toISOString()}).eq('id',order.id).select('id').single();
+                                  if(result.error)toast({title:'Advance verification failed',description:result.error.message,variant:'destructive'});
+                                  else void fetchOrders();
+                                }}>Confirm advance receipt</button>}
+                            </div>}
                             <PaymentBlock
                               method={order.payment_method}
                               paymentStatus={order.payment_status}

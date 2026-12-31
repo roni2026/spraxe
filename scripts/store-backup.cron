@@ -1,0 +1,2 @@
+# Example user crontab on a private backup host. Environment file must be owner-readable only.
+17 2 * * * /bin/bash -c 'set -a; source /etc/spraxe/backup.env && exec /opt/spraxe/scripts/store-backup.sh'

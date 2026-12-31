@@ -308,15 +308,19 @@ export default function AdminReportsPage() {
   }
 
   async function fetchOrders(start: Date, end: Date): Promise<OrderRow[]> {
-    const { data, error } = await supabase
-      .from('staff_sales')
-      .select('id, order_number, created_at, status, total, total_amount, payment_method, payment_status')
-      .gte('created_at', start.toISOString())
-      .lte('created_at', end.toISOString())
-      .order('created_at', { ascending: true });
-
-    if (error) throw error;
-    return (data || []) as any;
+    const rows: OrderRow[] = [];
+    for (;;) {
+      const { data, error } = await supabase
+        .from('staff_sales')
+        .select('id, order_number, created_at, status, total, total_amount, payment_method, payment_status')
+        .gte('created_at', start.toISOString()).lte('created_at', end.toISOString())
+        .order('created_at').order('id')
+        .range(rows.length, rows.length + 499);
+      if (error) throw error;
+      if (!data?.length) return rows;
+      rows.push(...data);
+      if (data.length < 500) return rows;
+    }
   }
 
   function applyFilters(raw: OrderRow[]): OrderRow[] {
@@ -381,14 +385,16 @@ export default function AdminReportsPage() {
 
     // Fetch order_items only for these orders
     let items: ItemRow[] = [];
-    if (countedOrderIds.length > 0) {
-      const { data: itemData, error: itemErr } = await supabase
-        .from('staff_sales_items')
-        .select('id, order_id, product_id, product_name, quantity, total_price')
-        .in('order_id', countedOrderIds);
-
-      if (itemErr) throw itemErr;
-      items = (itemData || []) as any;
+    for (let i = 0; i < countedOrderIds.length; i += 60) {
+      const ids = countedOrderIds.slice(i, i + 60);
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await supabase.from('staff_sales_items')
+          .select('id, order_id, product_id, product_name, quantity, total_price')
+          .in('order_id', ids).order('id').range(offset, offset + 499);
+        if (error) throw error;
+        items.push(...(data || []));
+        if (!data || data.length < 500) break;
+      }
     }
 
     // Summary

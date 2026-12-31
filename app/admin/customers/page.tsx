@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Pager } from '../pager';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase/client';
 import { Header } from '@/components/layout/header';
@@ -26,18 +27,31 @@ export default function CustomersPage() {
   const { toast } = useToast();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page,setPage]=useState(0);
+  const latest=useRef(0);
   const [search, setSearch] = useState('');
 
   useEffect(() => {
-    loadCustomers();
-  }, []);
+    const timer=setTimeout(loadCustomers,250);
+    return ()=>{clearTimeout(timer);latest.current++};
+  }, [page,search]);
+  const [count,setCount]=useState<number|null>(null);
 
   const loadCustomers = async () => {
     setLoading(true);
+    const request=++latest.current;
     try {
+      const result=await supabase.rpc('staff_customers_page',{term:search.trim(),page_num:page});
+      if(request!==latest.current)return;
+      if(!result.error){
+        setCustomers(result.data.rows);setCount(result.data.total);return;
+      }
+      if(result.error.code!=='PGRST202')throw result.error;
+      setCount(null);
       const { data, error } = await supabase
         .from('profiles')
         .select('id, email, full_name, phone, role, created_at')
+        .eq('role','customer')
         .order('created_at', { ascending: false });
 
       if (error) throw error;
@@ -50,15 +64,15 @@ export default function CustomersPage() {
         ...customer, total_orders: totals.get(customer.id) ?? 0,
       }));
 
-      setCustomers(customersWithStats as Customer[]);
+      if(request===latest.current)setCustomers(customersWithStats as Customer[]);
     } catch (err: any) {
       toast({ title: 'Error', description: err.message || 'Failed to load customers', variant: 'destructive' });
     } finally {
-      setLoading(false);
+      if(request===latest.current)setLoading(false);
     }
   };
 
-  const filtered = customers.filter((c) => {
+  const filtered = count!==null ? customers : customers.filter((c) => {
     if (!search) return true;
     const q = search.toLowerCase();
     return (
@@ -93,13 +107,14 @@ export default function CustomersPage() {
               <Input
                 placeholder="Search by name, email, or phone..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {setPage(0);setSearch(e.target.value)}}
                 className="pl-10"
               />
             </div>
           </CardContent>
         </Card>
 
+        {count!==null && <Pager page={page} change={setPage} total={count}/>}
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-blue-900" />

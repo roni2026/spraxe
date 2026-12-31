@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale } from '@/components/locale-provider';
+
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -43,6 +45,7 @@ const normalizeBDPhone = (v: string) => {
 };
 
 export default function RegisterPage() {
+  const { t } = useLocale();
   const { toast } = useToast();
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -87,10 +90,10 @@ export default function RegisterPage() {
                 </div>
 
                 <CardTitle className="text-2xl font-bold text-blue-950 tracking-tight">
-                  Create your account
+                  {t("Create your account")}
                 </CardTitle>
                 <CardDescription className="text-sm">
-                  Join Spraxe to start shopping with fast delivery across Bangladesh.
+                  {t("Join Spraxe to start shopping with fast delivery across Bangladesh.")}
                 </CardDescription>
               </CardHeader>
 
@@ -102,13 +105,13 @@ export default function RegisterPage() {
                 />
 
                 <p className="mt-6 text-center text-xs text-gray-500 leading-relaxed">
-                  By registering, you agree to our{' '}
+                  {t("By registering, you agree to our")}{' '}
                   <Link href="/terms" className="underline hover:text-blue-900">
-                    Terms
+                    {t("Terms")}
                   </Link>{' '}
-                  and{' '}
+                  {t("and")}{' '}
                   <Link href="/privacy" className="underline hover:text-blue-900">
-                    Privacy Policy
+                    {t("Privacy Policy")}
                   </Link>
                   .
                 </p>
@@ -117,9 +120,9 @@ export default function RegisterPage() {
           </div>
 
           <div className="mt-4 text-center text-xs text-gray-500">
-            Already have an account?{' '}
+            {t("Already have an account?")}{' '}
             <Link href="/login" className="text-blue-900 font-medium hover:underline">
-              Sign in
+              {t("Sign in")}
             </Link>
           </div>
         </div>
@@ -141,6 +144,7 @@ function RegisterForms({
   isLoading: boolean;
   onGoogleLogin: () => void;
 }) {
+  const { t } = useLocale();
   const { toast } = useToast();
   const router = useRouter();
 
@@ -186,15 +190,15 @@ function RegisterForms({
   // EMAIL SIGNUP
   const handleEmailSignUp = async () => {
     if (!fullName.trim() || !signUpEmail.trim() || !signUpPassword.trim()) {
-      toast({ title: 'Missing information', description: 'Please fill all fields.', variant: 'destructive' });
+      toast({ title: t("Missing information"), description: t("Please fill all fields."), variant: 'destructive' });
       return;
     }
     if (!isValidEmail(signUpEmail)) {
-      toast({ title: 'Invalid email', description: 'Please enter a valid email address.', variant: 'destructive' });
+      toast({ title: t("Invalid email"), description: t("Please enter a valid email address."), variant: 'destructive' });
       return;
     }
     if (signUpPassword.length < 8) {
-      toast({ title: 'Weak password', description: 'Password must be at least 8 characters.', variant: 'destructive' });
+      toast({ title: t("Weak password"), description: t("Password must be at least 8 characters."), variant: 'destructive' });
       return;
     }
 
@@ -212,7 +216,7 @@ function RegisterForms({
 
       // If email confirmations are enabled, user may need OTP/email confirm
       toast({
-        title: 'Check your email',
+        title: t("Check your email"),
         description: `We sent a verification code to ${signUpEmail.trim()}.`,
       });
       setEmailStep('otp');
@@ -225,13 +229,13 @@ function RegisterForms({
       const msg = String(error?.message || '');
       if (msg.includes('already registered') || msg.includes('already exists') || error?.status === 422) {
         toast({
-          title: 'Account already exists',
-          description: 'You already have an account. Please sign in.',
+          title: t("Account already exists"),
+          description: t("You already have an account. Please sign in."),
           variant: 'destructive',
         });
         router.push('/login');
       } else {
-        toast({ title: 'Registration failed', description: msg || 'Please try again.', variant: 'destructive' });
+        toast({ title: t("Registration failed"), description: msg || 'Please try again.', variant: 'destructive' });
       }
     } finally {
       onLoading(false);
@@ -243,7 +247,7 @@ function RegisterForms({
     const token = onlyDigits(emailOtp);
     // Some Supabase setups send 6 digits, some 8 — allow 6-8
     if (token.length < 6 || token.length > 8) {
-      toast({ title: 'Invalid code', description: 'Enter the verification code from email.', variant: 'destructive' });
+      toast({ title: t("Invalid code"), description: t("Enter the verification code from email."), variant: 'destructive' });
       return;
     }
 
@@ -265,12 +269,12 @@ function RegisterForms({
           role: 'customer',
         });
 
-        toast({ title: 'Verified!', description: 'Your email has been verified.' });
+        toast({ title: t("Verified!"), description: t("Your email has been verified.") });
         router.push('/');
       }
     } catch (error: any) {
       toast({
-        title: 'Verification failed',
+        title: t("Verification failed"),
         description: error.message || 'Please try again.',
         variant: 'destructive',
       });
@@ -282,15 +286,15 @@ function RegisterForms({
   // PHONE OTP SEND
   const handleSendOTP = async () => {
     if (!fullName.trim()) {
-      toast({ title: 'Missing name', description: 'Please enter your full name.', variant: 'destructive' });
+      toast({ title: t("Missing name"), description: t("Please enter your full name."), variant: 'destructive' });
       return;
     }
 
     const digits = onlyDigits(phoneNumber);
     if (digits.length !== 11 || !digits.startsWith('01')) {
       toast({
-        title: 'Invalid phone number',
-        description: 'Use an 11-digit BD number (01XXXXXXXXX).',
+        title: t("Invalid phone number"),
+        description: t("Use an 11-digit BD number (01XXXXXXXXX)."),
         variant: 'destructive',
       });
       return;
@@ -308,10 +312,10 @@ function RegisterForms({
 
       if (error) throw error;
 
-      toast({ title: 'OTP sent', description: 'Please check your SMS for the code.' });
+      toast({ title: t("OTP sent"), description: t("Please check your SMS for the code.") });
       setPhoneStep('otp');
     } catch (error: any) {
-      toast({ title: 'Failed to send OTP', description: error.message || 'Try again.', variant: 'destructive' });
+      toast({ title: t("Failed to send OTP"), description: error.message || 'Try again.', variant: 'destructive' });
     } finally {
       onLoading(false);
     }
@@ -322,7 +326,7 @@ function RegisterForms({
     const token = onlyDigits(phoneOtp);
     // Supabase SMS OTP is typically 6 digits
     if (token.length !== 6) {
-      toast({ title: 'Invalid OTP', description: 'Enter the 6-digit SMS code.', variant: 'destructive' });
+      toast({ title: t("Invalid OTP"), description: t("Enter the 6-digit SMS code."), variant: 'destructive' });
       return;
     }
 
@@ -345,11 +349,11 @@ function RegisterForms({
           role: 'customer',
         });
 
-        toast({ title: 'Welcome!', description: 'Your phone number has been verified.' });
+        toast({ title: t("Welcome!"), description: t("Your phone number has been verified.") });
         router.push('/');
       }
     } catch (error: any) {
-      toast({ title: 'Verification failed', description: error.message || 'Try again.', variant: 'destructive' });
+      toast({ title: t("Verification failed"), description: error.message || 'Try again.', variant: 'destructive' });
     } finally {
       onLoading(false);
     }
@@ -360,10 +364,10 @@ function RegisterForms({
       <Tabs value={tab} onValueChange={(v) => resetStepsOnTabSwitch(v as TabKey)} className="w-full">
         <TabsList className="grid w-full grid-cols-2 mb-4">
           <TabsTrigger value="phone" className="gap-2">
-            <Phone className="h-4 w-4" /> Phone
+            <Phone className="h-4 w-4" /> {t("Phone")}
           </TabsTrigger>
           <TabsTrigger value="email" className="gap-2">
-            <Mail className="h-4 w-4" /> Email
+            <Mail className="h-4 w-4" /> {t("Email")}
           </TabsTrigger>
         </TabsList>
 
@@ -372,7 +376,7 @@ function RegisterForms({
           {phoneStep === 'phone' ? (
             <>
               <div className="space-y-2">
-                <Label htmlFor="phone-name">Full name</Label>
+                <Label htmlFor="phone-name">{t("Full name")}</Label>
                 <div className="relative">
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
@@ -386,7 +390,7 @@ function RegisterForms({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="phone">Phone number</Label>
+                <Label htmlFor="phone">{t("Phone number")}</Label>
                 <div className="relative">
                   <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
@@ -400,7 +404,7 @@ function RegisterForms({
                     className="pl-10"
                   />
                 </div>
-                <p className="text-xs text-gray-500">We’ll send a 6-digit code via SMS.</p>
+                <p className="text-xs text-gray-500">{t("We’ll send a 6-digit code via SMS.")}</p>
               </div>
 
               <Button
@@ -408,7 +412,7 @@ function RegisterForms({
                 disabled={isLoading || !canSubmitPhone}
                 className="w-full bg-blue-900 hover:bg-blue-800"
               >
-                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Send OTP'}
+                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : t("Send OTP")}
               </Button>
             </>
           ) : (
@@ -417,16 +421,16 @@ function RegisterForms({
                 <div className="flex items-start gap-2 text-blue-950">
                   <ShieldCheck className="h-5 w-5 mt-0.5" />
                   <div className="text-sm">
-                    <div className="font-semibold">Verify your phone</div>
+                    <div className="font-semibold">{t("Verify your phone")}</div>
                     <div className="text-xs text-blue-900/70">
-                      Enter the 6-digit code sent to <span className="font-medium">{onlyDigits(phoneNumber)}</span>
+                      {t("Enter the 6-digit code sent to")} <span className="font-medium">{onlyDigits(phoneNumber)}</span>
                     </div>
                   </div>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="phoneOtp">OTP code</Label>
+                <Label htmlFor="phoneOtp">{t("OTP code")}</Label>
                 <Input
                   id="phoneOtp"
                   inputMode="numeric"
@@ -443,7 +447,7 @@ function RegisterForms({
                 disabled={isLoading || onlyDigits(phoneOtp).length !== 6}
                 className="w-full bg-blue-900 hover:bg-blue-800"
               >
-                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Verify & Create Account'}
+                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : t("Verify & Create Account")}
               </Button>
 
               <Button
@@ -455,7 +459,7 @@ function RegisterForms({
                 disabled={isLoading}
                 className="w-full text-gray-600"
               >
-                <ArrowLeft className="mr-2 h-4 w-4" /> Change phone number
+                <ArrowLeft className="mr-2 h-4 w-4" /> {t("Change phone number")}
               </Button>
             </div>
           )}
@@ -466,7 +470,7 @@ function RegisterForms({
           {emailStep === 'details' ? (
             <>
               <div className="space-y-2">
-                <Label htmlFor="email-name">Full name</Label>
+                <Label htmlFor="email-name">{t("Full name")}</Label>
                 <div className="relative">
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
@@ -480,7 +484,7 @@ function RegisterForms({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">{t("Email")}</Label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
@@ -496,7 +500,7 @@ function RegisterForms({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{t("Password")}</Label>
                 <div className="relative">
                   <Input
                     id="password"
@@ -511,12 +515,12 @@ function RegisterForms({
                     type="button"
                     onClick={() => setShowPassword((s) => !s)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t("Hide password") : t("Show password")}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                <p className="text-xs text-gray-500">At least 8 characters.</p>
+                <p className="text-xs text-gray-500">{t("At least 8 characters.")}</p>
               </div>
 
               <Button
@@ -524,7 +528,7 @@ function RegisterForms({
                 disabled={isLoading || !canSubmitEmailDetails}
                 className="w-full bg-blue-900 hover:bg-blue-800"
               >
-                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Create account'}
+                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : t("Create account")}
               </Button>
             </>
           ) : (
@@ -533,16 +537,16 @@ function RegisterForms({
                 <div className="flex items-start gap-2 text-blue-950">
                   <ShieldCheck className="h-5 w-5 mt-0.5" />
                   <div className="text-sm">
-                    <div className="font-semibold">Verify your email</div>
+                    <div className="font-semibold">{t("Verify your email")}</div>
                     <div className="text-xs text-blue-900/70">
-                      Enter the code sent to <span className="font-medium">{signUpEmail}</span>
+                      {t("Enter the code sent to")} <span className="font-medium">{signUpEmail}</span>
                     </div>
                   </div>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="emailOtp">Verification code</Label>
+                <Label htmlFor="emailOtp">{t("Verification code")}</Label>
                 <Input
                   id="emailOtp"
                   inputMode="numeric"
@@ -560,7 +564,7 @@ function RegisterForms({
                 disabled={isLoading || onlyDigits(emailOtp).length < 6}
                 className="w-full bg-blue-900 hover:bg-blue-800"
               >
-                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Verify & finish'}
+                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : t("Verify & finish")}
               </Button>
 
               <Button
@@ -572,7 +576,7 @@ function RegisterForms({
                 disabled={isLoading}
                 className="w-full text-gray-600"
               >
-                <ArrowLeft className="mr-2 h-4 w-4" /> Change email
+                <ArrowLeft className="mr-2 h-4 w-4" /> {t("Change email")}
               </Button>
             </div>
           )}
@@ -582,7 +586,7 @@ function RegisterForms({
       <div className="relative my-2">
         <Separator />
         <div className="absolute inset-0 flex items-center justify-center">
-          <span className="bg-white px-2 text-xs text-gray-500">OR</span>
+          <span className="bg-white px-2 text-xs text-gray-500">{t("OR")}</span>
         </div>
       </div>
 
@@ -611,7 +615,7 @@ function RegisterForms({
             d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
           />
         </svg>
-        Continue with Google
+        {t("Continue with Google")}
       </Button>
     </div>
   );

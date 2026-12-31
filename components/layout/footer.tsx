@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale } from '@/components/locale-provider';
+
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -16,6 +18,7 @@ import {
 } from 'lucide-react';
 
 export function Footer() {
+  const { t } = useLocale();
   return (
     <footer className="bg-[#0F48A2] text-white border-t border-white/10">
       {/* Top trust bar */}
@@ -25,18 +28,18 @@ export function Footer() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <TrustItem
               icon={<Truck className="h-5 w-5" />}
-              title="Fast Delivery"
-              desc="Inside Dhaka & Nationwide"
+              title={t("Fast Delivery")}
+              desc={t("Inside Dhaka & Nationwide")}
             />
             <TrustItem
               icon={<ShieldCheck className="h-5 w-5" />}
-              title="Secure Checkout"
+              title={t("Secure Checkout")}
               desc="Safe payments & privacy"
             />
             <TrustItem
               icon={<BadgeCheck className="h-5 w-5" />}
-              title="Quality Assured"
-              desc="Checked products & support"
+              title={t("Quality Assured")}
+              desc={t("Checked products & support")}
             />
           </div>
         </div>
@@ -61,17 +64,16 @@ export function Footer() {
             </Link>
 
             <p className="text-sm leading-relaxed text-white/80 max-w-sm">
-              Bangladesh’s modern e-commerce store for quality products at fair prices — with reliable delivery and
-              real support.
+              {t("Bangladesh’s modern e-commerce store for quality products at fair prices — with reliable delivery and real support.")}
             </p>
 
             {/* Newsletter (optional, no backend) */}
             <div className="pt-2">
-              <div className="text-xs font-semibold text-white/90 mb-2">Get updates</div>
+              <div className="text-xs font-semibold text-white/90 mb-2">{t("Get updates")}</div>
               <form onSubmit={(e) => e.preventDefault()} className="flex items-center gap-2">
                 <input
                   type="email"
-                  placeholder="Your email"
+                  placeholder={t("Your email")}
                   className="h-10 w-full rounded-xl border border-white/20 bg-white/10 px-3 text-sm text-white placeholder:text-white/50
                              outline-none focus:border-white/40 focus:ring-2 focus:ring-white/30"
                 />
@@ -79,45 +81,45 @@ export function Footer() {
                   type="submit"
                   className="h-10 px-4 rounded-xl bg-white text-[#0F48A2] text-sm font-bold hover:bg-white/90 transition inline-flex items-center gap-2"
                 >
-                  Subscribe <ArrowRight className="h-4 w-4" />
+                  {t("Subscribe")} <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
-              <div className="text-xs text-white/60 mt-2">No spam. Unsubscribe anytime.</div>
+              <div className="text-xs text-white/60 mt-2">{t("No spam. Unsubscribe anytime.")}</div>
             </div>
           </div>
 
           {/* Links */}
           <div className="md:col-span-2">
-            <FooterHeading>Shop</FooterHeading>
+            <FooterHeading>{t("Shop")}</FooterHeading>
             <ul className="space-y-2 text-sm">
-              <FooterLink href="/">Home</FooterLink>
-              <FooterLink href="/products">Products</FooterLink>
-              <FooterLink href="/categories">Categories</FooterLink>
-              <FooterLink href="/featured">Featured</FooterLink>
-              <FooterLink href="/compare">Compare</FooterLink>
-              <FooterLink href="/apple-accessories">Apple Accessories</FooterLink>
-              <FooterLink href="/usb-c-hubs-for-macbook">USB-C Hubs for MacBook</FooterLink>
-              <FooterLink href="/thunderbolt-docks">Thunderbolt Docks</FooterLink>
+              <FooterLink href="/">{t("Home")}</FooterLink>
+              <FooterLink href="/products">{t("Products")}</FooterLink>
+              <FooterLink href="/categories">{t("Categories")}</FooterLink>
+              <FooterLink href="/featured">{t("Featured")}</FooterLink>
+              <FooterLink href="/compare">{t("Compare")}</FooterLink>
+              <FooterLink href="/apple-accessories">{t("Apple Accessories")}</FooterLink>
+              <FooterLink href="/usb-c-hubs-for-macbook">{t("USB-C Hubs for MacBook")}</FooterLink>
+              <FooterLink href="/thunderbolt-docks">{t("Thunderbolt Docks")}</FooterLink>
             </ul>
           </div>
 
           <div className="md:col-span-3">
-            <FooterHeading>Support</FooterHeading>
+            <FooterHeading>{t("Support")}</FooterHeading>
             <ul className="space-y-2 text-sm">
-              <FooterLink href="/about">About Us</FooterLink>
-              <FooterLink href="/support">Support Desk</FooterLink>
-              <FooterLink href="/track-order">Track Order</FooterLink>
-              <FooterLink href="/faq">FAQ</FooterLink>
-              <FooterLink href="/blog">Blog</FooterLink>
-              <FooterLink href="/terms">Terms & Conditions</FooterLink>
-              <FooterLink href="/privacy">Privacy Policy</FooterLink>
-              <FooterLink href="/returns">Returns & Refunds</FooterLink>
+              <FooterLink href="/about">{t("About Us")}</FooterLink>
+              <FooterLink href="/support">{t("Support Desk")}</FooterLink>
+              <FooterLink href="/track-order">{t("Track Order")}</FooterLink>
+              <FooterLink href="/faq">{t("FAQ")}</FooterLink>
+              <FooterLink href="/blog">{t("Blog")}</FooterLink>
+              <FooterLink href="/terms">{t("Terms & Conditions")}</FooterLink>
+              <FooterLink href="/privacy">{t("Privacy Policy")}</FooterLink>
+              <FooterLink href="/returns">{t("Returns & Refunds")}</FooterLink>
             </ul>
           </div>
 
           {/* Contact */}
           <div className="md:col-span-3">
-            <FooterHeading>Contact</FooterHeading>
+            <FooterHeading>{t("Contact")}</FooterHeading>
             <ul className="space-y-3 text-sm">
               <li className="flex items-start gap-2">
                 <Mail className="w-4 h-4 mt-0.5 flex-shrink-0 text-white/70" />
@@ -135,13 +137,13 @@ export function Footer() {
 
               <li className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 mt-0.5 flex-shrink-0 text-white/70" />
-                <span className="text-white/80">Vatara, Dhaka, Bangladesh</span>
+                <span className="text-white/80">{t("Vatara, Dhaka, Bangladesh")}</span>
               </li>
             </ul>
 
             {/* Socials */}
             <div className="mt-5">
-              <div className="text-xs font-semibold text-white/90 mb-2">Follow</div>
+              <div className="text-xs font-semibold text-white/90 mb-2">{t("Follow")}</div>
               <div className="flex items-center gap-2">
                 <SocialIcon href="https://facebook.com" label="Facebook" icon={<Facebook className="h-4 w-4" />} />
                 <SocialIcon href="https://instagram.com" label="Instagram" icon={<Instagram className="h-4 w-4" />} />
@@ -154,9 +156,9 @@ export function Footer() {
         {/* Bottom bar */}
         <div className="mt-10 pt-8 border-t border-white/10 flex flex-col md:flex-row gap-4 items-center justify-between">
           <p className="text-xs text-white/60">
-            &copy; {new Date().getFullYear()} Spraxe. All rights reserved.{' '}
+            &copy; {new Date().getFullYear()} {t("Spraxe. All rights reserved.")}{' '}
             <span className="text-white/60">
-              Developed and Managed by{' '}
+              {t("Developed and Managed by")}{' '}
               <a
                 href="https://www.facebook.com/hridoy.hossen.roni.2025"
                 target="_blank"
@@ -171,13 +173,13 @@ export function Footer() {
 
           <div className="flex items-center gap-4 text-xs">
             <Link href="/terms" className="text-white/60 hover:text-white transition">
-              Terms
+              {t("Terms")}
             </Link>
             <Link href="/privacy" className="text-white/60 hover:text-white transition">
-              Privacy
+              {t("Privacy")}
             </Link>
             <Link href="/support" className="text-white/60 hover:text-white transition">
-              Support
+              {t("Support")}
             </Link>
           </div>
         </div>

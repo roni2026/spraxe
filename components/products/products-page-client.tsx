@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale } from '@/components/locale-provider';
+
 type CategoryLite = Pick<
   Category,
   'id' | 'name' | 'slug' | 'parent_id' | 'image_url' | 'sort_order' | 'is_active'
@@ -184,6 +186,7 @@ function useDebouncedValue<T>(value: T, delay = 350) {
 }
 
 function Chip({ children, onRemove }: { children: React.ReactNode; onRemove?: () => void }) {
+  const { t } = useLocale();
   return (
     <span className="inline-flex items-center gap-1 rounded-full border bg-white px-3 py-1 text-xs text-gray-700">
       {children}
@@ -192,7 +195,7 @@ function Chip({ children, onRemove }: { children: React.ReactNode; onRemove?: ()
           type="button"
           onClick={onRemove}
           className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full hover:bg-gray-100"
-          aria-label="Remove filter"
+          aria-label={t("Remove filter")}
         >
           <X className="h-3 w-3 text-gray-500" />
         </button>
@@ -287,6 +290,7 @@ export default function ProductsPageClient({
   initialTagOptions = [],
   forcedCategoryId = null,
 }: ProductsPageClientProps) {
+  const { t } = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -301,8 +305,8 @@ const { toggle: toggleWishlistId, isInWishlist } = useWishlist();
     const next = !isInWishlist(key);
     toggleWishlistId(key);
     toast({
-      title: next ? 'Saved' : 'Removed',
-      description: next ? 'Added to wishlist.' : 'Removed from wishlist.',
+      title: next ? t("Saved") : t("Removed"),
+      description: next ? t("Added to wishlist.") : t("Removed from wishlist."),
     });
   };
 const { toast } = useToast();
@@ -453,7 +457,7 @@ const { toast } = useToast();
         .eq('is_active', true)
         .order('sort_order', { ascending: true });
 
-      if (res.error) toast({ title: 'Error', description: 'Failed to load categories.', variant: 'destructive' });
+      if (res.error) toast({ title: t("Error"), description: t("Failed to load categories."), variant: 'destructive' });
       if (res.data) setCategories(res.data);
       setCategoriesLoading(false);
     };
@@ -729,9 +733,9 @@ const { toast } = useToast();
     setAddingToCart(productId);
     try {
       await addToCart(productId, 1);
-      toast({ title: 'Added to cart', description: `${productName} has been added to your cart.` });
+      toast({ title: t("Added to cart"), description: `${productName} has been added to your cart.` });
     } catch {
-      toast({ title: 'Error', description: 'Failed to add item to cart.', variant: 'destructive' });
+      toast({ title: t("Error"), description: t("Failed to add item to cart."), variant: 'destructive' });
     } finally {
       setAddingToCart(null);
     }
@@ -805,11 +809,11 @@ const { toast } = useToast();
     <Card className="border-none shadow-none md:border md:shadow-sm bg-white">
       <CardContent className="p-0 md:p-4">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-bold text-base text-gray-900">Filters</h3>
+          <h3 className="font-bold text-base text-gray-900">{t("Filters")}</h3>
           {(selectedCategory || priceRange !== 'all' || search || sort !== 'newest' || inStockOnly || featuredOnly || selectedSuppliers.length || selectedTags.length) && (
             <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs text-blue-900 hover:text-blue-800 h-7">
               <RotateCcw className="h-3 w-3 mr-1" />
-              Reset
+              {t("Reset")}
             </Button>
           )}
         </div>
@@ -818,7 +822,7 @@ const { toast } = useToast();
         <div className="relative mb-4 hidden md:block">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
           <Input
-            placeholder="Search products..."
+            placeholder={t("Search products...")}
             value={search}
             onChange={(e) => {
               const v = e.target.value;
@@ -833,7 +837,7 @@ const { toast } = useToast();
 
         {/* Categories */}
         <div>
-          <h4 className="font-semibold text-sm text-gray-900 mb-3">Categories</h4>
+          <h4 className="font-semibold text-sm text-gray-900 mb-3">{t("Categories")}</h4>
           <ScrollArea className="h-[36vh] md:h-72">
             <div className="space-y-1 pr-3">
               <button
@@ -847,7 +851,7 @@ const { toast } = useToast();
                 }}
                 className={`block w-full text-left text-sm py-1 ${!selectedCategory ? 'font-bold text-blue-900' : 'text-gray-700 hover:text-blue-900'}`}
               >
-                All Categories
+                {t("All Categories")}
               </button>
 
               <Separator className="my-2" />
@@ -877,7 +881,7 @@ const { toast } = useToast();
                             toggleFilterExpand(parent.id);
                           }}
                           className="p-1 text-gray-400 hover:text-gray-600"
-                          aria-label="Toggle subcategories"
+                          aria-label={t("Toggle subcategories")}
                         >
                           {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                         </button>
@@ -913,7 +917,7 @@ const { toast } = useToast();
 
         {/* Availability */}
         <div className="space-y-2">
-          <h4 className="font-semibold text-sm text-gray-900">Availability</h4>
+          <h4 className="font-semibold text-sm text-gray-900">{t("Availability")}</h4>
 
           <button
             onClick={() => {
@@ -929,9 +933,9 @@ const { toast } = useToast();
           >
             <span className="inline-flex items-center gap-2">
               {inStockOnly ? <CheckCircle2 className="h-4 w-4" /> : <span className="h-4 w-4 rounded border border-gray-300" />}
-              In stock only
+              {t("In stock only")}
             </span>
-            <span className="text-xs text-gray-500">{inStockOnly ? 'On' : 'Off'}</span>
+            <span className="text-xs text-gray-500">{inStockOnly ? t("On") : t("Off")}</span>
           </button>
 
           <button
@@ -948,9 +952,9 @@ const { toast } = useToast();
           >
             <span className="inline-flex items-center gap-2">
               {featuredOnly ? <CheckCircle2 className="h-4 w-4" /> : <span className="h-4 w-4 rounded border border-gray-300" />}
-              Featured only
+              {t("Featured only")}
             </span>
-            <span className="text-xs text-gray-500">{featuredOnly ? 'On' : 'Off'}</span>
+            <span className="text-xs text-gray-500">{featuredOnly ? t("On") : t("Off")}</span>
           </button>
         </div>
 
@@ -958,7 +962,7 @@ const { toast } = useToast();
 
         {/* Price */}
         <div>
-          <h4 className="font-semibold text-sm text-gray-900 mb-3">Price Range</h4>
+          <h4 className="font-semibold text-sm text-gray-900 mb-3">{t("Price Range")}</h4>
           <div className="space-y-1">
             {PRICE_OPTIONS.map((option) => (
               <button
@@ -981,9 +985,9 @@ const { toast } = useToast();
 
         {/* Suppliers */}
         <div>
-          <h4 className="font-semibold text-sm text-gray-900 mb-2">Suppliers</h4>
+          <h4 className="font-semibold text-sm text-gray-900 mb-2">{t("Suppliers")}</h4>
           {supplierOptions.length === 0 ? (
-            <div className="text-xs text-gray-500">No supplier data.</div>
+            <div className="text-xs text-gray-500">{t("No supplier data.")}</div>
           ) : (
             <ScrollArea className="h-40">
               <div className="space-y-1 pr-3">
@@ -1008,9 +1012,9 @@ const { toast } = useToast();
 
         {/* Tags */}
         <div>
-          <h4 className="font-semibold text-sm text-gray-900 mb-2">Tags</h4>
+          <h4 className="font-semibold text-sm text-gray-900 mb-2">{t("Tags")}</h4>
           {tagOptions.length === 0 ? (
-            <div className="text-xs text-gray-500">No tag data.</div>
+            <div className="text-xs text-gray-500">{t("No tag data.")}</div>
           ) : (
             <ScrollArea className="h-40">
               <div className="space-y-1 pr-3">
@@ -1035,7 +1039,7 @@ const { toast } = useToast();
 
         {/* Sort */}
         <div>
-          <h4 className="font-semibold text-sm text-gray-900 mb-2">Sort</h4>
+          <h4 className="font-semibold text-sm text-gray-900 mb-2">{t("Sort")}</h4>
           <div className="grid grid-cols-1 gap-2">
             {SORT_OPTIONS.map((opt) => (
               <button
@@ -1061,7 +1065,7 @@ const { toast } = useToast();
         {/* View + Per page */}
         <div className="space-y-3">
           <div>
-            <h4 className="font-semibold text-sm text-gray-900 mb-2">View</h4>
+            <h4 className="font-semibold text-sm text-gray-900 mb-2">{t("View")}</h4>
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => {
@@ -1072,7 +1076,7 @@ const { toast } = useToast();
                   view === 'grid' ? 'border-blue-200 bg-blue-50 text-blue-900 font-semibold' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
                 }`}
               >
-                <LayoutGrid className="h-4 w-4" /> Grid
+                <LayoutGrid className="h-4 w-4" /> {t("Grid")}
               </button>
               <button
                 onClick={() => {
@@ -1083,13 +1087,13 @@ const { toast } = useToast();
                   view === 'compact' ? 'border-blue-200 bg-blue-50 text-blue-900 font-semibold' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
                 }`}
               >
-                <Rows3 className="h-4 w-4" /> Compact
+                <Rows3 className="h-4 w-4" /> {t("Compact")}
               </button>
             </div>
           </div>
 
           <div>
-            <h4 className="font-semibold text-sm text-gray-900 mb-2">Per page</h4>
+            <h4 className="font-semibold text-sm text-gray-900 mb-2">{t("Per page")}</h4>
             <div className="grid grid-cols-3 gap-2">
               {PER_PAGE_OPTIONS.map((n) => (
                 <button
@@ -1121,7 +1125,7 @@ const { toast } = useToast();
           <Sheet>
             <SheetTrigger asChild>
               <Button variant="outline" className="gap-2 bg-white flex-shrink-0">
-                <Filter className="h-4 w-4" /> Filters
+                <Filter className="h-4 w-4" /> {t("Filters")}
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="w-[320px] sm:w-[420px] overflow-y-auto">
@@ -1134,7 +1138,7 @@ const { toast } = useToast();
           <div className="relative flex-1">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
             <Input
-              placeholder="Search products..."
+              placeholder={t("Search products...")}
               value={search}
               onChange={(e) => {
                 const v = e.target.value;
@@ -1159,10 +1163,10 @@ const { toast } = useToast();
             {/* Header */}
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h1 className="text-2xl font-bold text-gray-900 mb-1">Products</h1>
+                <h1 className="text-2xl font-bold text-gray-900 mb-1">{t("Products")}</h1>
                 <p className="text-sm text-gray-600">
-                  Showing <span className="font-medium">{products.length}</span> of{' '}
-                  <span className="font-medium">{totalProducts}</span> products
+                  {t("Showing")} <span className="font-medium">{products.length}</span> {t("of")}{' '}
+                  <span className="font-medium">{totalProducts}</span> {t("products")}
                 </p>
               </div>
 
@@ -1170,7 +1174,7 @@ const { toast } = useToast();
                 <div className="relative w-[280px]">
                   <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
                   <Input
-                    placeholder="Search products..."
+                    placeholder={t("Search products...")}
                     value={search}
                     onChange={(e) => {
                       const v = e.target.value;
@@ -1188,7 +1192,7 @@ const { toast } = useToast();
                   disabled={loading}
                 >
                   <SlidersHorizontal className="h-4 w-4" />
-                  Refresh
+                  {t("Refresh")}
                 </Button>
               </div>
             </div>
@@ -1202,7 +1206,7 @@ const { toast } = useToast();
                   </Chip>
                 ))}
                 <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs text-blue-900 hover:text-blue-800">
-                  Clear all
+                  {t("Clear all")}
                 </Button>
               </div>
             )}
@@ -1213,14 +1217,14 @@ const { toast } = useToast();
                 <div className="flex items-start gap-3">
                   <AlertTriangle className="h-5 w-5 text-red-700 mt-0.5" />
                   <div className="min-w-0">
-                    <div className="font-semibold text-red-900">Could not load products</div>
+                    <div className="font-semibold text-red-900">{t("Could not load products")}</div>
                     <div className="text-sm text-red-800 mt-1">{errorMsg}</div>
                     <div className="mt-3 flex gap-2">
                       <Button size="sm" className="bg-blue-900 hover:bg-blue-800" onClick={() => fetchProducts(currentPage)}>
-                        Retry
+                        {t("Retry")}
                       </Button>
                       <Button size="sm" variant="outline" className="bg-white" onClick={clearFilters}>
-                        Reset filters
+                        {t("Reset filters")}
                       </Button>
                     </div>
                   </div>
@@ -1238,10 +1242,10 @@ const { toast } = useToast();
             ) : products.length === 0 ? (
               <div className="text-center py-12 bg-white rounded-lg shadow-sm">
                 <Package className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">No Products Found</h3>
-                <p className="text-gray-600">Try adjusting your filters</p>
+                <h3 className="text-xl font-semibold text-gray-900 mb-2">{t("No Products Found")}</h3>
+                <p className="text-gray-600">{t("Try adjusting your filters")}</p>
                 <Button variant="outline" onClick={clearFilters} className="mt-4 bg-white">
-                  Clear Filters
+                  {t("Clear Filters")}
                 </Button>
               </div>
             ) : (
@@ -1264,17 +1268,17 @@ const { toast } = useToast();
                             <div className="aspect-square bg-gray-100 rounded-t-lg overflow-hidden relative">
                               {outOfStock && (
                                 <div className="absolute top-2 right-2 bg-red-500 text-white text-[10px] px-2 py-0.5 rounded font-bold uppercase z-10">
-                                  Out of Stock
+                                  {t("Out of Stock")}
                                 </div>
                               )}
                               {!outOfStock && product.is_featured && (
                                 <div className="absolute top-2 left-2 bg-blue-900 text-white text-[10px] px-2 py-0.5 rounded font-bold uppercase z-10">
-                                  Featured
+                                  {t("Featured")}
                                 </div>
                               )}
                               {discountPct > 0 && (
                                 <div className="absolute bottom-2 left-2 bg-green-600 text-white text-[10px] px-2 py-0.5 rounded font-bold uppercase z-10">
-                                  {discountPct}% OFF
+                                  {discountPct}{t("% OFF")}
                                 </div>
                               )}
 
@@ -1325,7 +1329,7 @@ const { toast } = useToast();
                                   disabled={addingToCart === product.id || outOfStock}
                                 >
                                   <ShoppingCart className="mr-1 h-3 w-3" />
-                                  {addingToCart === product.id ? '...' : 'Add'}
+                                  {addingToCart === product.id ? '...' : t("Add")}
                                 </Button>
 
                                 <Button
@@ -1333,7 +1337,7 @@ const { toast } = useToast();
                                   size="sm"
                                   className="h-8 w-8 p-0 bg-white"
                                   onClick={() => handleToggleWishlist(product)}
-                                  aria-label={isInWishlist(String((product as any).color_group_id || product.id)) ? 'Remove from wishlist' : 'Add to wishlist'}
+                                  aria-label={isInWishlist(String((product as any).color_group_id || product.id)) ? t("Remove from wishlist") : t("Add to wishlist")}
                                 >
                                   <Heart className={`h-4 w-4 ${isInWishlist(String((product as any).color_group_id || product.id)) ? 'fill-red-500 text-red-500' : 'text-gray-700'}`} />
                                 </Button>
@@ -1382,7 +1386,7 @@ const { toast } = useToast();
                               </Link>
                               {outOfStock && (
                                 <div className="absolute bottom-1 left-1 bg-red-500 text-white text-[10px] px-2 py-0.5 rounded font-bold uppercase">
-                                  OOS
+                                  {t("OOS")}
                                 </div>
                               )}
                               {discountPct > 0 && (
@@ -1406,7 +1410,7 @@ const { toast } = useToast();
                                 {retail > 0 && retail > price && (
                                   <span className="text-xs text-gray-500 line-through">{formatBDT(retail)}</span>
                                 )}
-                                {product.is_featured && <span className="text-[10px] px-2 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">Featured</span>}
+                                {product.is_featured && <span className="text-[10px] px-2 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">{t("Featured")}</span>}
                               </div>
 
                               <div className="mt-2 flex gap-2">
@@ -1417,14 +1421,14 @@ const { toast } = useToast();
                                   disabled={addingToCart === product.id || outOfStock}
                                 >
                                   <ShoppingCart className="mr-1 h-3 w-3" />
-                                  {addingToCart === product.id ? '...' : 'Add'}
+                                  {addingToCart === product.id ? '...' : t("Add")}
                                 </Button>
                                 <Button
                                   variant="outline"
                                   size="sm"
                                   className="h-8 w-8 p-0 bg-white"
                                   onClick={() => handleToggleWishlist(product)}
-                                  aria-label={isInWishlist(String((product as any).color_group_id || product.id)) ? 'Remove from wishlist' : 'Add to wishlist'}
+                                  aria-label={isInWishlist(String((product as any).color_group_id || product.id)) ? t("Remove from wishlist") : t("Add to wishlist")}
                                 >
                                   <Heart className={`h-4 w-4 ${isInWishlist(String((product as any).color_group_id || product.id)) ? 'fill-red-500 text-red-500' : 'text-gray-700'}`} />
                                 </Button>

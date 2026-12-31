@@ -82,6 +82,7 @@ const normalizePaymentMethod = (method: any): string => {
   if (!m) return 'Cash on Delivery';
 
   const low = m.toLowerCase();
+  if (low.includes('delivery advance')) return m;
   if (low.includes('bkash')) return 'bKash';
   if (low.includes('cod') || low.includes('cash')) return 'Cash on Delivery';
 
@@ -232,7 +233,9 @@ export async function getInvoiceData(orderId: string): Promise<InvoiceData | nul
 
       // ✅ Payment in invoice data
       payment: {
-        method: paymentMethod,
+        method: paymentMethod.includes('delivery advance')
+          ? `bKash delivery advance ৳${shippingCost} (subject to verification), balance on delivery ৳${totalAmount - shippingCost}`
+          : paymentMethod,
         ...(paymentMethod.toLowerCase().includes('bkash') && paymentTrxId ? { trxId: paymentTrxId } : {}),
       },
 

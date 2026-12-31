@@ -1,3 +1,4 @@
+import type { Snapshot } from '@/components/home/storefront';
 import type { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
 import HomePageClient from '@/components/home/home-page-client';
@@ -32,6 +33,7 @@ const TARGET_CATEGORIES = [
 ];
 
 type HomeData = {
+  snapshot: Snapshot;
   featuredProducts: any[];
   newArrivals: any[];
   categories: any[];
@@ -42,6 +44,7 @@ type HomeData = {
 };
 
 const EMPTY_HOME_DATA: HomeData = {
+  snapshot: {},
   featuredProducts: [],
   newArrivals: [],
   categories: [],
@@ -77,10 +80,11 @@ const getHomeData = unstable_cache(
       newArrivalsRes,
       bannerRes,
       soldRes,
+      snapshotRes,
     ] = await Promise.all([
       supabase
         .from('products')
-        .select('id,name,slug,category_id,price,base_price,retail_price,images,stock_quantity,is_featured,total_sales,color_group_id,color_name,color_hex')
+        .select('id,name,slug,supplier_name,category_id,price,base_price,retail_price,images,stock_quantity,is_featured,total_sales,color_group_id,color_name,color_hex')
         .eq('is_active', true)
         .is('color_name', null)
         .eq('is_featured', true)
@@ -97,7 +101,7 @@ const getHomeData = unstable_cache(
         .order('sort_order', { ascending: true }),
       supabase
         .from('products')
-        .select('id,name,slug,category_id,price,base_price,retail_price,images,stock_quantity,is_featured,total_sales,color_group_id,color_name,color_hex,created_at')
+        .select('id,name,slug,supplier_name,category_id,price,base_price,retail_price,images,stock_quantity,is_featured,total_sales,color_group_id,color_name,color_hex,created_at')
         .eq('is_active', true)
         .is('color_name', null)
         .order('created_at', { ascending: false })
@@ -108,6 +112,7 @@ const getHomeData = unstable_cache(
         .eq('key', 'home_mid_banner')
         .maybeSingle(),
       supabase.rpc('get_best_sellers', { limit_count: 12 }),
+      supabase.rpc('storefront_snapshot'),
     ]);
 
     const featuredProducts = (productsRes.data || []) as any[];
@@ -134,7 +139,7 @@ const getHomeData = unstable_cache(
       if (soldRes.error) {
         const fallback = await supabase
           .from('products')
-          .select('id,name,slug,category_id,price,base_price,retail_price,images,stock_quantity,is_featured,total_sales,color_group_id,color_name,color_hex')
+          .select('id,name,slug,supplier_name,category_id,price,base_price,retail_price,images,stock_quantity,is_featured,total_sales,color_group_id,color_name,color_hex')
           .eq('is_active', true)
           .is('color_name', null)
           .order('total_sales', { ascending: false })
@@ -150,7 +155,7 @@ const getHomeData = unstable_cache(
         if (topIds.length) {
           const topProducts = await supabase
             .from('products')
-            .select('id,name,slug,category_id,price,base_price,retail_price,images,stock_quantity,is_featured,total_sales,color_group_id,color_name,color_hex')
+            .select('id,name,slug,supplier_name,category_id,price,base_price,retail_price,images,stock_quantity,is_featured,total_sales,color_group_id,color_name,color_hex')
             .in('id', topIds)
             .eq('is_active', true)
             .is('color_name', null);
@@ -164,6 +169,7 @@ const getHomeData = unstable_cache(
     }
 
     return {
+      snapshot: snapshotRes.data || {},
       featuredProducts,
       newArrivals,
       categories,
@@ -173,7 +179,7 @@ const getHomeData = unstable_cache(
       homeMidBanner,
     };
   },
-  ['home-page-data-v1'],
+  ['home-page-data-v2'],
   { revalidate: 300, tags: ['home'] }
 );
 
@@ -192,6 +198,7 @@ export default async function HomePage() {
 
   return (
     <HomePageClient
+      snapshot={data.snapshot}
       initialProducts={data.featuredProducts as any}
       initialNewArrivals={data.newArrivals as any}
       initialCategories={data.categories as any}

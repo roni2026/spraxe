@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminSecurity } from './security';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { features, featureLink } from '@/lib/auth/admin';
@@ -20,8 +21,11 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
       <Link className="ml-4 underline" href="/">Back to store</Link>
     </main>
   );
+  if (keys.includes('mfa-required')) return <AdminSecurity challenge />;
+  if (path === '/admin/security' && keys.length) return <AdminSecurity />;
   const home = path === '/admin';
-  const allowed = keys.some(key => path === featureLink(key) ||
+  const allowed = (path === '/admin/operations' && keys.includes('access')) ||
+    (path === '/admin/storefront' && keys.includes('featured')) || keys.some(key => path === featureLink(key) ||
     (key === 'support' && /^\/admin\/support\/[^/]+$/.test(path)));
   const legacy = keys.includes('legacy-dashboard');
   if (legacy && path === '/admin/access') return (
@@ -46,6 +50,9 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
       {Object.entries(features).filter(([key]) => keys.includes(key)).map(([key, label]) =>
         <Link key={key} prefetch={false} href={featureLink(key)} aria-current={path === featureLink(key) ? 'page' : undefined}
           className="text-slate-300 hover:text-white aria-[current=page]:text-white aria-[current=page]:underline">{label}</Link>)}
+      <Link href="/admin/security">Security</Link>
+      {keys.includes('featured') && <Link href="/admin/storefront">Homepage</Link>}
+      {keys.includes('access') && <Link href="/admin/operations">Operations</Link>}
       {keys.includes('access') && <Link prefetch={false} href="/admin/access">Staff permissions</Link>}
     </nav>
     {children}
@@ -55,6 +62,8 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     <Link href="/" className="text-sm underline">Back to store</Link>
     <h1 className="my-5 text-3xl font-semibold">Staff workspace</h1>
     {(!home || !keys.length) && <p className="mb-5">This account does not have access to that page.</p>}
+    {!!keys.length && <Link className="underline" href="/admin/security">Account security</Link>}
+    {keys.includes('featured') && <Link className="ml-4 underline" href="/admin/storefront">Homepage settings</Link>}
     <div className="grid gap-3 sm:grid-cols-2">
       {Object.entries(features).filter(([key]) => keys.includes(key)).map(([key, label]) =>
         <Link className="rounded-xl border bg-white p-5 font-medium hover:border-blue-500" key={key} href={featureLink(key)}>{label} →</Link>)}

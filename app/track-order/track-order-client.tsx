@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale } from '@/components/locale-provider';
+
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,6 +17,7 @@ import { PackageSearch, ArrowLeft, Loader2 } from 'lucide-react';
 
 type TrackResult = {
   order_id?: string | null;
+  fulfilment?: { advance_verified: boolean; courier: string | null; stage: string; url: string | null; refund: number } | null;
   order_number: string | null;
   status: string | null;
   created_at: string | null;
@@ -59,6 +62,8 @@ export default function TrackOrderClient({
   initialContact?: string;
   showSuccessToast?: boolean;
 }) {
+  const { t, language } = useLocale();
+  const bn = language === 'bn';
   const { toast } = useToast();
 
   const [orderNumber, setOrderNumber] = useState(initialOrderNumber || '');
@@ -79,7 +84,7 @@ export default function TrackOrderClient({
     }
     if (showSuccessToast) {
       toast({
-        title: 'Order placed successfully',
+        title: t("Order placed successfully"),
         description: 'Use the details below to track your order anytime.',
       });
     }
@@ -119,7 +124,7 @@ export default function TrackOrderClient({
       setResult(json.order as TrackResult);
       toast({ title: 'Order found', description: 'Showing your latest status.' });
     } catch {
-      toast({ title: 'Error', description: 'Could not check order status. Please try again.', variant: 'destructive' });
+      toast({ title: t("Error"), description: 'Could not check order status. Please try again.', variant: 'destructive' });
     } finally {
       setLoading(false);
     }
@@ -129,17 +134,16 @@ export default function TrackOrderClient({
     <div className="container mx-auto px-4 py-8 max-w-3xl">
       <div className="flex items-center justify-between gap-3 mb-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900">Track your order</h1>
+          <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900">{t("Track your order")}</h1>
           <p className="text-sm text-gray-600 mt-1">
-            Enter your <span className="font-semibold">Order Number</span> and the <span className="font-semibold">phone/email</span>{' '}
-            used for the order.
+            {t("Enter the order number and the phone or email used for the order.")}
           </p>
         </div>
 
         <Link href="/" className="shrink-0">
           <Button variant="outline" size="sm" className="h-9 gap-2 bg-white">
             <ArrowLeft className="h-4 w-4" />
-            Back to shop
+            {t("Back to shop")}
           </Button>
         </Link>
       </div>
@@ -148,7 +152,7 @@ export default function TrackOrderClient({
         <CardHeader className="bg-white border-b">
           <CardTitle className="text-base text-gray-900 flex items-center gap-2">
             <PackageSearch className="h-5 w-5 text-blue-900" />
-            Order lookup
+            {t("Order lookup")}
           </CardTitle>
         </CardHeader>
 
@@ -156,7 +160,7 @@ export default function TrackOrderClient({
           <form onSubmit={onSubmit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="orderNumber">Order Number</Label>
+                <Label htmlFor="orderNumber">{t("Order Number")}</Label>
                 <Input
                   id="orderNumber"
                   placeholder="e.g. 2025-000123"
@@ -167,10 +171,10 @@ export default function TrackOrderClient({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="contact">Phone or Email</Label>
+                <Label htmlFor="contact">{t("Phone or Email")}</Label>
                 <Input
                   id="contact"
-                  placeholder="Phone or email used on the order"
+                  placeholder={t("Phone or email used on the order")}
                   value={contact}
                   onChange={(e) => setContact(e.target.value)}
                   className="bg-white"
@@ -182,14 +186,14 @@ export default function TrackOrderClient({
               <Button type="submit" disabled={!canSubmit || loading} className="bg-blue-900 hover:bg-blue-800">
                 {loading ? (
                   <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" /> Checking…
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" /> {t("Checking…")}
                   </>
                 ) : (
-                  'Track order'
+                  t('Track order')
                 )}
               </Button>
 
-              <div className="text-xs text-gray-500">Tip: copy the order number from your invoice or confirmation message.</div>
+              <div className="text-xs text-gray-500">{t("Tip: copy the order number from your invoice or confirmation message.")}</div>
             </div>
           </form>
 
@@ -203,8 +207,8 @@ export default function TrackOrderClient({
           <CardHeader className="bg-white border-b">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <CardTitle className="text-base text-gray-900">Order #{result.order_number}</CardTitle>
-                <div className="text-xs text-gray-500 mt-1">Placed: {fmtDate(result.created_at)}</div>
+                <CardTitle className="text-base text-gray-900">{t("Order #")}{result.order_number}</CardTitle>
+                <div className="text-xs text-gray-500 mt-1">{t("Placed:")} {fmtDate(result.created_at)}</div>
               </div>
 
               <Badge className={statusColor(result.status) + ' text-white rounded-full px-3 py-1'}>
@@ -225,35 +229,55 @@ export default function TrackOrderClient({
               {result.order_id && (
                 <Link href={`/invoice/${result.order_id}`} className="inline-flex">
                   <Button variant="outline" size="sm" className="bg-white">
-                    View invoice
+                    {t("View invoice")}
                   </Button>
                 </Link>
               )}
               <Link href="/support" className="inline-flex">
                 <Button variant="outline" size="sm" className="bg-white">
-                  Need help?
+                  {t("Need help?")}
                 </Button>
               </Link>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="rounded-xl border bg-gray-50/60 p-4">
-                <div className="text-xs text-gray-500">Payment</div>
+                <div className="text-xs text-gray-500">{t("Payment")}</div>
                 <div className="text-sm font-semibold text-gray-900 mt-1">
                   {result.payment_method || '—'} • {result.payment_status || '—'}
                 </div>
+                {result.payment_method === 'bKash delivery advance + COD' && (
+                  <div className="mt-2 text-xs text-gray-700">
+                    <p>{bn ? 'অগ্রিম ডেলিভারি চার্জ' : 'Delivery advance'} · ৳{result.shipping_cost ?? 0} · {result.fulfilment?.advance_verified ? (bn ? 'যাচাই হয়েছে' : 'Verified') : (bn ? 'যাচাই করা হচ্ছে' : 'Awaiting verification')}</p>
+                    {!['cancelled','refunded'].includes(result.status || '') && result.payment_status !== 'paid' && (
+                      <p>{bn ? 'যাচাইয়ের পর বাকি' : 'Balance after verification'} · ৳{Math.max(0,Number(result.total ?? result.total_amount) - Number(result.shipping_cost)).toLocaleString('en-BD')}</p>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="rounded-xl border bg-gray-50/60 p-4">
-                <div className="text-xs text-gray-500">Delivery</div>
+                <div className="text-xs text-gray-500">{t("Delivery")}</div>
                 <div className="text-sm font-semibold text-gray-900 mt-1">{result.delivery_location || '—'}</div>
-                {result.tracking_number && <div className="text-xs text-gray-600 mt-1">Tracking: {result.tracking_number}</div>}
+                {result.tracking_number && <div className="text-xs text-gray-600 mt-1">{t("Tracking:")} {result.tracking_number}</div>}
+                {result.fulfilment?.url && (
+                  <a href={result.fulfilment.url} target="_blank" rel="noopener noreferrer"
+                    className="mt-2 block break-all text-sm font-medium text-blue-800 underline">
+                    {bn ? 'কুরিয়ারে ট্র্যাক করুন' : 'Track with courier'} · {result.fulfilment.courier} ↗
+                  </a>
+                )}
+                {result.fulfilment && result.fulfilment.stage !== 'None' && (
+                  <p className="mt-2 text-sm font-medium text-slate-800">
+                    {bn ? 'ফেরত' : 'Return'} · {result.fulfilment.stage}
+                    {result.fulfilment.refund > 0 && ' · ৳' + result.fulfilment.refund.toLocaleString('en-BD')}
+                  </p>
+                )}
                 {result.notes && <div className="text-xs text-gray-600 mt-1">{result.notes}</div>}
               </div>
             </div>
 
             <div className="rounded-xl border bg-white p-4">
-              <div className="text-sm font-extrabold text-gray-900 mb-2">Items</div>
+              <div className="text-sm font-extrabold text-gray-900 mb-2">{t("Items")}</div>
               <div className="space-y-2">
                 {result.items?.length ? (
                   result.items.map((it, idx) => {
@@ -281,12 +305,12 @@ export default function TrackOrderClient({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="rounded-xl border bg-white p-4">
-                <div className="text-xs text-gray-500">Last updated</div>
+                <div className="text-xs text-gray-500">{t("Last updated")}</div>
                 <div className="text-sm font-semibold text-gray-900 mt-1">{fmtDate(result.updated_at) || '—'}</div>
               </div>
               <div className="rounded-xl border bg-white p-4">
-                <div className="text-xs text-gray-500">Total</div>
-                <div className="text-sm font-semibold text-gray-900 mt-1">{typeof result.total_amount === 'number' ? result.total_amount.toFixed(2) : '—'}</div>
+                <div className="text-xs text-gray-500">{t("Total")}</div>
+                <div className="text-sm font-semibold text-gray-900 mt-1">{(result.total ?? result.total_amount)?.toFixed(2) ?? '—'}</div>
               </div>
             </div>
           </CardContent>

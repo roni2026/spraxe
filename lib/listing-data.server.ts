@@ -1,3 +1,4 @@
+import { knownBrand } from '@/lib/catalog-brands';
 // lib/listing-data.server.ts
 //
 // Shared, cached data helpers for the product listing pages (/products and
@@ -129,7 +130,11 @@ export const getFilteredProducts = unstable_cache(
     if (cleanSearch) query = query.or(`name.ilike.%${cleanSearch}%,description.ilike.%${cleanSearch}%`);
     if (inStockOnly) query = query.gt('stock_quantity', 0);
     if (featuredOnly) query = query.eq('is_featured', true);
-    if (suppliers.length) query = query.in('supplier_name', suppliers);
+    const inferred = suppliers.length === 1 ? knownBrand(suppliers[0]) : undefined;
+    if (inferred) {
+      // Only the fixed catalog list is interpolated into this filter.
+      query = query.or(`supplier_name.ilike.${inferred},and(supplier_name.is.null,name.ilike.${inferred} *),and(supplier_name.eq."",name.ilike.${inferred} *)`);
+    } else if (suppliers.length) query = query.in('supplier_name', suppliers);
     if (tags.length) query = query.contains('tags', tags as any);
     if (priceRange.min != null) query = query.gte('price', priceRange.min);
     if (priceRange.max != null) query = query.lte('price', priceRange.max);
@@ -145,6 +150,6 @@ export const getFilteredProducts = unstable_cache(
     const { data: products, count } = await query;
     return { products: (products || []) as any[], count: count || 0 };
   },
-  ['listing-products-v1'],
+  ['listing-products-v2'],
   { revalidate: 60, tags: ['products'] }
 );

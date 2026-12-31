@@ -1,5 +1,8 @@
 'use client';
 
+import { checkLoginCooldown, clearLoginCooldown } from '@/lib/auth/login-cooldown';
+import { useLocale } from '@/components/locale-provider';
+
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { panelAccess } from '@/lib/auth/panel-access';
@@ -55,6 +58,7 @@ function normalizeOTP(input: string) {
 }
 
 export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
+  const { t } = useLocale();
   const { toast } = useToast();
   const router = useRouter();
 
@@ -95,7 +99,7 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
   const handleSendOTP = async () => {
     if (phone11.length !== 11 || !phone11.startsWith('01')) {
       toast({
-        title: 'Invalid phone number',
+        title: t("Invalid phone number"),
         description: 'Enter a valid 11-digit BD number (01XXXXXXXXX).',
         variant: 'destructive',
       });
@@ -105,6 +109,7 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
 
     setLoading(true);
     try {
+      checkLoginCooldown('sms');
       const { error } = await supabase.auth.signInWithOtp({
         phone: toE164BD(phone11),
       });
@@ -112,7 +117,7 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
       if (error) throw error;
 
       toast({
-        title: 'OTP sent',
+        title: t("OTP sent"),
         description: 'Check your SMS inbox for the verification code.',
       });
 
@@ -120,7 +125,7 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
       setCooldown(30);
     } catch (error: any) {
       toast({
-        title: 'Failed to send OTP',
+        title: t("Failed to send OTP"),
         description: error?.message || 'Please try again.',
         variant: 'destructive',
       });
@@ -133,7 +138,7 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
     const token = normalizeOTP(otp);
     if (token.length !== 6) {
       toast({
-        title: 'Invalid OTP',
+        title: t("Invalid OTP"),
         description: 'Please enter the 6-digit code.',
         variant: 'destructive',
       });
@@ -142,6 +147,7 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
 
     setLoading(true);
     try {
+      checkLoginCooldown('code');
       const { data, error } = await supabase.auth.verifyOtp({
         phone: toE164BD(phone11),
         token,
@@ -149,6 +155,7 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
       });
 
       if (error) throw error;
+      clearLoginCooldown('code');
 
       if (data.user) {
         // Make sure profile exists / upsert phone (optional but professional)
@@ -164,7 +171,7 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
           .eq('id', data.user.id)
           .maybeSingle();
 
-        toast({ title: 'Success', description: 'Logged in successfully.' });
+        toast({ title: t("Success"), description: t("Logged in successfully.") });
 
         onOpenChange(false);
         setStep('phone');
@@ -178,7 +185,7 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
       }
     } catch (error: any) {
       toast({
-        title: 'Verification failed',
+        title: t("Verification failed"),
         description: error?.message || 'Invalid OTP. Please try again.',
         variant: 'destructive',
       });
@@ -206,7 +213,7 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-bold text-blue-100">
                 <Sparkles className="h-4 w-4 text-blue-200" />
-                SPRAXE ACCOUNT
+                {t("SPRAXE ACCOUNT")}
               </div>
               <DialogTitle className="mt-2 text-xl font-extrabold tracking-tight">{title}</DialogTitle>
               <DialogDescription className="mt-1 text-blue-100/80">{description}</DialogDescription>
@@ -228,16 +235,16 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
                     <MessageSquareText className="h-5 w-5" />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-extrabold text-gray-900">Get a login code</div>
+                    <div className="font-extrabold text-gray-900">{t("Get a login code")}</div>
                     <div className="text-sm text-gray-600 mt-0.5">
-                      We’ll send an OTP to your phone. Standard SMS charges may apply.
+                      {t("We’ll send an OTP to your phone. Standard SMS charges may apply.")}
                     </div>
                   </div>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number</Label>
+                <Label htmlFor="phone">{t("Phone Number")}</Label>
                 <div className="relative">
                   <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                   <Input
@@ -264,11 +271,11 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
                 className="w-full h-11 rounded-xl bg-blue-900 hover:bg-blue-800 font-bold"
               >
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                {cooldown > 0 ? `Resend in ${cooldown}s` : 'Send OTP'}
+                {cooldown > 0 ? `Resend in ${cooldown}s` : t("Send OTP")}
               </Button>
 
               <div className="text-xs text-gray-500 text-center">
-                By continuing, you agree to our <b>Terms</b> and <b>Privacy Policy</b>.
+                {t("By continuing, you agree to our")} <b>{t("Terms")}</b> {t("and")} <b>{t("Privacy Policy")}</b>.
               </div>
             </>
           ) : (
@@ -276,17 +283,17 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
               <div className="flex items-center justify-between gap-2">
                 <Button variant="ghost" onClick={handleBack} disabled={loading} className="rounded-xl text-gray-600">
                   <ArrowLeft className="mr-2 h-4 w-4" />
-                  Back
+                  {t("Back")}
                 </Button>
 
                 <div className="inline-flex items-center gap-2 text-xs text-gray-500">
                   <Clock className="h-4 w-4" />
-                  {cooldown > 0 ? `Resend in ${cooldown}s` : 'You can resend now'}
+                  {cooldown > 0 ? `Resend in ${cooldown}s` : t("You can resend now")}
                 </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="otp">Verification Code</Label>
+                <Label htmlFor="otp">{t("Verification Code")}</Label>
                 <Input
                   id="otp"
                   type="text"
@@ -299,7 +306,7 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
                   autoComplete="one-time-code"
                 />
                 <div className="text-xs text-gray-500 text-center">
-                  Sent to <b>{formattedE164}</b>
+                  {t("Sent to")} <b>{formattedE164}</b>
                 </div>
               </div>
 
@@ -309,7 +316,7 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
                 className="w-full h-11 rounded-xl bg-blue-900 hover:bg-blue-800 font-bold"
               >
                 {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Verify & Login
+                {t("Verify & Login")}
               </Button>
 
               <div className="relative py-2">
@@ -322,7 +329,7 @@ export function PhoneAuthDialog({ open, onOpenChange }: PhoneAuthDialogProps) {
                 disabled={loading || cooldown > 0}
                 className="w-full h-11 rounded-xl font-bold"
               >
-                {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}
+                {cooldown > 0 ? `Resend in ${cooldown}s` : t("Resend OTP")}
               </Button>
             </>
           )}

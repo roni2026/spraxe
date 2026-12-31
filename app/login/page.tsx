@@ -1,5 +1,8 @@
 'use client';
 
+import { checkLoginCooldown, clearLoginCooldown } from '@/lib/auth/login-cooldown';
+import { useLocale } from '@/components/locale-provider';
+
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -34,6 +37,7 @@ type TabKey = 'phone' | 'email';
 const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
 export default function LoginPage() {
+  const { t } = useLocale();
   const { toast } = useToast();
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -77,10 +81,10 @@ export default function LoginPage() {
                 </div>
 
                 <CardTitle className="text-2xl font-bold text-blue-950 tracking-tight">
-                  Welcome back
+                  {t("Welcome back")}
                 </CardTitle>
                 <CardDescription className="text-sm">
-                  Sign in to continue shopping on Spraxe.
+                  {t("Sign in to continue shopping on Spraxe.")}
                 </CardDescription>
               </CardHeader>
 
@@ -88,13 +92,13 @@ export default function LoginPage() {
                 <AuthForms onLoading={setIsLoading} isLoading={isLoading} onGoogleLogin={handleGoogleSignIn} />
 
                 <p className="mt-6 text-center text-xs text-gray-500 leading-relaxed">
-                  By continuing, you agree to our{' '}
+                  {t("By continuing, you agree to our")}{' '}
                   <Link href="/terms" className="underline hover:text-blue-900">
-                    Terms
+                    {t("Terms")}
                   </Link>{' '}
-                  and{' '}
+                  {t("and")}{' '}
                   <Link href="/privacy" className="underline hover:text-blue-900">
-                    Privacy Policy
+                    {t("Privacy Policy")}
                   </Link>
                   .
                 </p>
@@ -103,9 +107,9 @@ export default function LoginPage() {
           </div>
 
           <div className="mt-4 text-center text-xs text-gray-500">
-            Don&apos;t have an account?{' '}
+            {t("Don't have an account?")}{' '}
             <Link href="/register" className="text-blue-900 font-medium hover:underline">
-              Create one
+              {t("Create one")}
             </Link>
           </div>
         </div>
@@ -125,6 +129,7 @@ function AuthForms({
   isLoading: boolean;
   onGoogleLogin: () => void;
 }) {
+  const { t } = useLocale();
   const { toast } = useToast();
   const router = useRouter();
 
@@ -145,22 +150,24 @@ function AuthForms({
 
   const handleEmailSignIn = async () => {
     if (!signInEmail.trim() || !signInPassword.trim()) {
-      toast({ title: 'Missing information', description: 'Please enter email and password.', variant: 'destructive' });
+      toast({ title: t("Missing information"), description: t("Please enter email and password."), variant: 'destructive' });
       return;
     }
     if (!isValidEmail(signInEmail)) {
-      toast({ title: 'Invalid email', description: 'Please enter a valid email address.', variant: 'destructive' });
+      toast({ title: t("Invalid email"), description: t("Please enter a valid email address."), variant: 'destructive' });
       return;
     }
 
     onLoading(true);
     try {
+      checkLoginCooldown('password');
       const { data, error } = await supabase.auth.signInWithPassword({
         email: signInEmail.trim(),
         password: signInPassword,
       });
 
       if (error) throw error;
+      clearLoginCooldown('password');
 
       if (data.user) {
         const { data: profile } = await supabase
@@ -169,11 +176,11 @@ function AuthForms({
           .eq('id', data.user.id)
           .single();
 
-        toast({ title: 'Signed in', description: 'Welcome back!' });
+        toast({ title: t("Signed in"), description: t("Welcome back!") });
         router.push((await panelAccess(supabase, data.user.id)).keys.length ? '/admin' : profile?.role === 'seller' ? '/seller' : '/');
       }
     } catch (error: any) {
-      toast({ title: 'Sign in failed', description: error.message || 'Please try again.', variant: 'destructive' });
+      toast({ title: t("Sign in failed"), description: error.message || 'Please try again.', variant: 'destructive' });
     } finally {
       onLoading(false);
     }
@@ -185,31 +192,31 @@ function AuthForms({
       <Tabs value={tab} onValueChange={(v) => resetOnTabSwitch(v as TabKey)} className="w-full">
         <TabsList className="grid w-full grid-cols-2 mb-4">
           <TabsTrigger value="phone" className="gap-2">
-            <Phone className="h-4 w-4" /> Phone
+            <Phone className="h-4 w-4" /> {t("Phone")}
           </TabsTrigger>
           <TabsTrigger value="email" className="gap-2">
-            <Mail className="h-4 w-4" /> Email
+            <Mail className="h-4 w-4" /> {t("Email")}
           </TabsTrigger>
         </TabsList>
 
         {/* PHONE TAB */}
         <TabsContent value="phone" className="space-y-4">
           <div className="rounded-xl border bg-blue-50/60 p-4 text-sm text-blue-950">
-            <div className="font-semibold">This feature is coming soon! Use email instead.</div>
+            <div className="font-semibold">{t("This feature is coming soon! Use email instead.")}</div>
           </div>
           <Button
             onClick={() => resetOnTabSwitch('email')}
             className="w-full bg-blue-900 hover:bg-blue-800"
             type="button"
           >
-            Continue with Email
+            {t("Continue with Email")}
           </Button>
         </TabsContent>
 
         {/* EMAIL TAB */}
         <TabsContent value="email" className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
+            <Label htmlFor="email">{t("Email")}</Label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
               <Input
@@ -225,7 +232,7 @@ function AuthForms({
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password">{t("Password")}</Label>
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
               <Input
@@ -242,7 +249,7 @@ function AuthForms({
                 type="button"
                 onClick={() => setShowPassword((s) => !s)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label={showPassword ? t("Hide password") : t("Show password")}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -254,12 +261,12 @@ function AuthForms({
             disabled={isLoading || !canEmailLogin}
             className="w-full bg-blue-900 hover:bg-blue-800"
           >
-            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Sign In'}
+            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : t("Sign In")}
           </Button>
 
           <div className="text-center text-sm">
             <Link href="/register" className="text-blue-900 hover:underline">
-              Don&apos;t have an account? Sign up
+              {t("Don't have an account? Sign up")}
             </Link>
           </div>
         </TabsContent>
@@ -268,7 +275,7 @@ function AuthForms({
       <div className="relative my-2">
         <Separator />
         <div className="absolute inset-0 flex items-center justify-center">
-          <span className="bg-white px-2 text-xs text-gray-500">OR</span>
+          <span className="bg-white px-2 text-xs text-gray-500">{t("OR")}</span>
         </div>
       </div>
 
@@ -291,7 +298,7 @@ function AuthForms({
             d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
           />
         </svg>
-        Continue with Google
+        {t("Continue with Google")}
       </Button>
     </div>
   );

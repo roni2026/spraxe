@@ -72,7 +72,7 @@ export async function POST(req: Request) {
     const orderNumber = (body.orderNumber || '').trim();
     const contactRaw = (body.contact || '').trim();
 
-    if (!orderNumber || !contactRaw) {
+    if (!orderNumber || orderNumber.length > 100 || !contactRaw || contactRaw.length > 254) {
       return NextResponse.json({ ok: false, message: 'Order number and contact are required.' }, { status: 400 });
     }
 
@@ -115,7 +115,7 @@ export async function POST(req: Request) {
         )
       `
       )
-      .ilike('order_number', orderNumber)
+      .eq('order_number', orderNumber.toUpperCase())
       .limit(1)
       .maybeSingle();
 
@@ -150,11 +150,30 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, message: 'Order not found.' }, { status: 404 });
     }
 
+    // Legacy projects can still show order tracking before the operations migration.
+    let fulfilment = null;
+    try {
+      const info = await supabaseAdmin.rpc('track_fulfilment', { lookup_id: order.id });
+      if (!info.error && info.data) {
+        const link = /^https:\/\/[a-zA-Z0-9.-]+\/\S*$/.test(info.data.url || '') ? new URL(info.data.url) : null;
+        fulfilment = {
+          advance_verified: !!info.data.advance_verified,
+          courier: link?.hostname ?? null,
+          stage: info.data.stage,
+          refund: info.data.refund,
+          url: link?.href ?? null,
+        };
+      }
+    } catch {
+      // Optional courier details should not block ordinary tracking.
+    }
+
     // Return only what's needed for tracking
     return NextResponse.json({
       ok: true,
       order: {
         order_id: order.id,
+        fulfilment,
         order_number: order.order_number,
         status: order.status,
         created_at: order.created_at,

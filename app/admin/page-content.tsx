@@ -290,7 +290,8 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
         supabase.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
         supabase.from('support_tickets').select('id', { count: 'exact', head: true }).eq('status', 'open'),
         supabase.from('support_tickets').select('id', { count: 'exact', head: true }).eq('status', 'in_progress'),
-        supabase.from('orders').select('total').eq('status', 'delivered'),
+        supabase.rpc('staff_delivered_total').then((result: {data:number|null;error:{code:string}|null}) => result.error?.code==='PGRST202'
+          ? supabase.from('orders').select('total').eq('status','delivered') : result),
       ]);
 
       if (!isMountedRef.current) return;
@@ -308,7 +309,7 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
       });
 
       const revenueDelivered =
-        revenueDeliveredAgg.data?.reduce((sum: number, o: any) => sum + (Number(o.total) || 0), 0) || 0;
+        !Array.isArray(revenueDeliveredAgg.data) ? Number(revenueDeliveredAgg.data) : revenueDeliveredAgg.data?.reduce((sum: number, o: any) => sum + (Number(o.total) || 0), 0) || 0;
       setRevenueTotal(revenueDelivered);
 
       const { data: recentOrdersData, error: roErr } = await supabase
@@ -351,6 +352,12 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
     setLoadingBest(true);
 
     try {
+      const aggregate = await supabase.rpc('staff_top_sales');
+      if (!aggregate.error) {
+        if (isMountedRef.current) { setSales(aggregate.data || []); setBestFailed(false); }
+        return;
+      }
+      if (aggregate.error.code !== 'PGRST202') throw aggregate.error;
       const DAYS = 30;
       const since = new Date();
       since.setDate(since.getDate() - DAYS);
@@ -694,6 +701,9 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
       {
         group: 'Administration',
         items: [
+          { href: '/admin/security', icon: <Users className="h-4 w-4" />, label: 'Two-step verification' },
+          ...(permissions?.includes('access') ? [{ href: '/admin/operations', icon: <BarChart3 className="h-4 w-4" />, label: 'Store operations' }] : []),
+          { href: '/admin/storefront', icon: <Store className="h-4 w-4" />, label: 'Homepage settings' },
           { href: '/admin/access', icon: <Users className="h-4 w-4" />, label: permissions?.includes('legacy-dashboard') ? 'Finish permissions setup' : 'Staff permissions' },
           ...(permissions?.includes('sql-runner') ? [{ href: '/admin/sql-runner', icon: <Database className="h-4 w-4" />, label: 'SQL Runner' }] : []),
         ],
@@ -985,7 +995,7 @@ export function Dashboard({ reviewsOnly = false }: { reviewsOnly?: boolean }) {
             <StatCard title="Orders" value={stats.orders} icon={<ShoppingBag className="w-4 h-4" />} accent="green" />
             <StatCard title="Customers" value={stats.customers} icon={<Users className="w-4 h-4" />} accent="purple" />
             <StatCard
-              title="Delivered Revenue"
+              title="Gross delivered revenue"
               value={fmtBDT(revenueTotal)}
               icon={<TrendingUp className="w-4 h-4" />}
               accent="green"

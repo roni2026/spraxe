@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 const faqs = [
   {
     question: 'Is an advance payment required to place an order?',
-    answer: 'Yes. For all electronics products ordered from Spraxe, a partial advance payment is required.',
+    answer: 'When an individual electronics item costs more than ৳5,000, pay only the delivery charge in advance via bKash. Pay the remaining balance on delivery. The store verifies the transaction before shipping.',
   },
   {
     question: 'How can I contact customer support?',

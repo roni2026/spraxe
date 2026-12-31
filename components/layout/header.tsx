@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale } from '@/components/locale-provider';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -10,6 +12,7 @@ import { useCart } from '@/lib/cart/cart-context';
 import { useWishlist } from '@/lib/wishlist/wishlist-context';
 import { PhoneAuthDialog } from '@/components/auth/phone-auth-dialog';
 import { EmailAuthDialog } from '@/components/auth/email-auth-dialog';
+import LocaleToggle from '@/components/LocaleToggle';
 import { CategorySidebar } from '@/components/layout/category-sidebar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -44,6 +47,7 @@ import {
 } from 'lucide-react';
 
 export function Header() {
+  const { t } = useLocale();
   const { user, profile, permissions, signOut } = useAuth();
   const { itemCount } = useCart();
   const { count: wishlistCount } = useWishlist();
@@ -140,7 +144,7 @@ export function Header() {
     if (!hasAny) {
       return (
         <div className="absolute z-50 mt-2 w-full rounded-xl border bg-white shadow-lg overflow-hidden">
-          <div className="p-3 text-sm text-gray-500">No results</div>
+          <div className="p-3 text-sm text-gray-500">{t("No results")}</div>
         </div>
       );
     }
@@ -150,13 +154,13 @@ export function Header() {
         {suggestLoading ? (
           <div className="p-3 text-sm text-gray-500 flex items-center gap-2">
             <Loader2 className="h-4 w-4 animate-spin" />
-            Searching…
+            {t("Searching…")}
           </div>
         ) : null}
 
         {suggestProducts.length ? (
           <div>
-            <div className="px-3 pt-2 pb-1 text-xs font-semibold text-gray-500">Products</div>
+            <div className="px-3 pt-2 pb-1 text-xs font-semibold text-gray-500">{t("Products")}</div>
             <div className="max-h-72 overflow-auto">
               {suggestProducts.map((p) => (
                 <button
@@ -173,7 +177,7 @@ export function Header() {
                     <div className="text-sm font-medium text-gray-900 truncate">{p.name}</div>
                     <div className="text-xs text-gray-500 flex items-center gap-2">
                       <span className="font-semibold text-blue-900">{formatBDT(p.price)}</span>
-                      {p.stock_quantity != null && p.stock_quantity <= 0 ? <span className="text-red-600">Out of stock</span> : null}
+                      {p.stock_quantity != null && p.stock_quantity <= 0 ? <span className="text-red-600">{t("Out of stock")}</span> : null}
                     </div>
                   </div>
                 </button>
@@ -184,7 +188,7 @@ export function Header() {
 
         {suggestCategories.length ? (
           <div className={suggestProducts.length ? 'border-t' : undefined}>
-            <div className="px-3 pt-2 pb-1 text-xs font-semibold text-gray-500">Categories</div>
+            <div className="px-3 pt-2 pb-1 text-xs font-semibold text-gray-500">{t("Categories")}</div>
             <div className="max-h-40 overflow-auto">
               {suggestCategories.map((c) => (
                 <button
@@ -333,7 +337,7 @@ export function Header() {
       {/* Mobile-only micro bar */}
       <div className="bg-[#0F48A2] text-white border-b border-white/10 md:hidden">
         <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6 py-1.5 text-center text-xs font-semibold tracking-wide">
-          Welcome to Spraxe
+          {t("Welcome to Spraxe")}
         </div>
       </div>
 
@@ -345,7 +349,7 @@ export function Header() {
               <span>SPRAXE</span>
             </span>
             <span className="hidden md:inline text-white/70 truncate">
-              Cash on Delivery • Fast delivery • Warranty support
+              {t("Cash on Delivery • Fast delivery • Warranty support")}
             </span>
           </div>
 
@@ -353,7 +357,7 @@ export function Header() {
             <a
               href="tel:+8809638371951"
               className="inline-flex items-center gap-1 hover:text-white transition"
-              aria-label="Call Spraxe"
+              aria-label={t("Call Spraxe")}
             >
               <Phone className="h-4 w-4" />
               09638371951
@@ -361,13 +365,13 @@ export function Header() {
             <a
               href="mailto:spraxecare@gmail.com"
               className="inline-flex items-center gap-1 hover:text-white transition"
-              aria-label="Email Spraxe"
+              aria-label={t("Email Spraxe")}
             >
               <Mail className="h-4 w-4" />
               spraxecare@gmail.com
             </a>
             <Link href="/track-order" className="hover:text-white transition">
-              Track order
+              {t("Track order")}
             </Link>
           </div>
         </div>
@@ -389,13 +393,13 @@ export function Header() {
                 size="icon"
                 onClick={() => setCategorySidebarOpen(true)}
                 className="rounded-xl text-white hover:bg-white/10"
-                aria-label="Open categories"
+                aria-label={t("Open categories")}
               >
                 <Menu className="h-6 w-6 text-white" />
               </Button>
 
               {/* Logo — hidden on mobile in this position (centered logo below for mobile) */}
-              <Link href="/" className="flex items-center gap-2 hidden md:flex" aria-label="Spraxe home">
+              <Link href="/" className="flex items-center gap-2 hidden md:flex" aria-label={t("Spraxe home")}>
                 <Image
                   src="/header_white.png"
                   alt="Spraxe"
@@ -410,13 +414,13 @@ export function Header() {
 
             {/* Mobile centered logo */}
             <div className="md:hidden absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-              <Link href="/" className="flex items-center gap-2" aria-label="Spraxe home">
+              <Link href="/" className="flex items-center gap-2" aria-label={t("Spraxe home")}>
                 <Image
                   src="/header_white.png"
                   alt="Spraxe"
                   width={420}
                   height={120}
-                  className="h-14 sm:h-16 w-auto"
+                  className="h-12 sm:h-16 w-auto max-w-[42vw] object-contain"
                   priority
                 />
               </Link>
@@ -428,7 +432,7 @@ export function Header() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                 <Input
                   type="search"
-                  placeholder="Search products, brands, categories..."
+                  placeholder={t("Search products, brands, categories...")}
                   value={searchQuery}
                   onFocus={() => { cancelBlurClose(); setSuggestOpen(true); }}
                   onBlur={scheduleBlurClose}
@@ -441,11 +445,12 @@ export function Header() {
 
             {/* Right: actions */}
             <div className="flex items-center gap-1 flex-shrink-0">
+              <LocaleToggle />
               {/* Wishlist */}
               <Link href="/wishlist" className="hidden md:block">
-                <Button variant="ghost" size="sm" className="relative gap-2 rounded-xl text-white hover:bg-white/10" aria-label="Wishlist">
+                <Button variant="ghost" size="sm" className="relative gap-2 rounded-xl text-white hover:bg-white/10" aria-label={t("Wishlist")}>
                   <Heart className="h-5 w-5 text-white" />
-                  <span className="hidden sm:inline font-semibold text-white">Wishlist</span>
+                  <span className="hidden sm:inline font-semibold text-white">{t("Wishlist")}</span>
                   {wishlistCount > 0 && (
                     <span className="absolute -top-1 -right-1">
                       <Badge className="bg-blue-900 hover:bg-blue-900 text-white px-2 py-0 text-[11px] rounded-full shadow">
@@ -458,7 +463,7 @@ export function Header() {
 
               {/* Track order icon (mobile only - search is in bottom nav) */}
               <Link href="/track-order" className="md:hidden">
-                <Button variant="ghost" size="icon" className="rounded-xl text-white hover:bg-white/10" aria-label="Track order">
+                <Button variant="ghost" size="icon" className="rounded-xl text-white hover:bg-white/10" aria-label={t("Track order")}>
                   <PackageSearch className="h-5 w-5 text-white" />
                 </Button>
               </Link>
@@ -467,7 +472,7 @@ export function Header() {
               <Link href="/cart" className="hidden md:block">
                 <Button variant="ghost" size="sm" className="relative gap-2 rounded-xl text-white hover:bg-white/10">
                   <ShoppingCart className="h-5 w-5 text-white" />
-                  <span className="hidden sm:inline font-semibold text-white">Cart</span>
+                  <span className="hidden sm:inline font-semibold text-white">{t("Cart")}</span>
                   {itemCount > 0 && (
                     <span className="absolute -top-1 -right-1">
                       <Badge className="bg-red-600 hover:bg-red-600 text-white px-2 py-0 text-[11px] rounded-full shadow">
@@ -485,7 +490,7 @@ export function Header() {
                   <Button variant="ghost" size="sm" className="gap-2 rounded-xl text-white hover:bg-white/10">
                     <User className="h-5 w-5 text-white" />
                     <span className="hidden sm:inline font-semibold text-white">
-                      {user ? adminName : 'Account'}
+                      {user ? adminName : t("Account")}
                     </span>
                   </Button>
                 </DropdownMenuTrigger>
@@ -509,12 +514,12 @@ export function Header() {
 
                       <DropdownMenuItem onClick={() => router.push('/dashboard')} className="rounded-lg cursor-pointer">
                         <ShoppingBag className="mr-2 h-4 w-4" />
-                        My Dashboard
+                        {t("My Dashboard")}
                       </DropdownMenuItem>
 
                       <DropdownMenuItem onClick={() => router.push('/dashboard')} className="rounded-lg cursor-pointer">
                         <Package className="mr-2 h-4 w-4" />
-                        My Orders
+                        {t("My Orders")}
                       </DropdownMenuItem>
 
                       {profile?.role === 'seller' && (
@@ -522,15 +527,15 @@ export function Header() {
                           <DropdownMenuSeparator />
                           <DropdownMenuItem onClick={() => router.push('/seller')} className="rounded-lg cursor-pointer">
                             <Store className="mr-2 h-4 w-4" />
-                            Seller Dashboard
+                            {t("Seller Dashboard")}
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => router.push('/seller/inventory')} className="rounded-lg cursor-pointer">
                             <Package className="mr-2 h-4 w-4" />
-                            My Inventory
+                            {t("My Inventory")}
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => router.push('/seller/products/new')} className="rounded-lg cursor-pointer">
                             <PlusCircle className="mr-2 h-4 w-4" />
-                            Add Product
+                            {t("Add Product")}
                           </DropdownMenuItem>
                         </>
                       )}
@@ -540,7 +545,7 @@ export function Header() {
                           <DropdownMenuSeparator />
                           <DropdownMenuItem onClick={() => router.push('/sell')} className="rounded-lg cursor-pointer">
                             <Store className="mr-2 h-4 w-4" />
-                            Become a Seller
+                            {t("Become a Seller")}
                           </DropdownMenuItem>
                         </>
                       )}
@@ -550,7 +555,7 @@ export function Header() {
                           <DropdownMenuSeparator />
                           <DropdownMenuItem onClick={() => router.push('/admin')} className="rounded-lg cursor-pointer">
                             <Settings className="mr-2 h-4 w-4" />
-                            Admin Dashboard
+                            {t("Admin Dashboard")}
                           </DropdownMenuItem>
                         </>
                       )}
@@ -562,15 +567,15 @@ export function Header() {
                         className="rounded-lg cursor-pointer text-red-600 focus:text-red-700"
                       >
                         <LogOut className="mr-2 h-4 w-4" />
-                        Logout
+                        {t("Logout")}
                       </DropdownMenuItem>
                     </>
                   ) : (
                     <>
                       <DropdownMenuLabel className="px-2 py-2">
-                        <div className="font-extrabold text-gray-900">Sign in</div>
+                        <div className="font-extrabold text-gray-900">{t("Sign in")}</div>
                         <div className="text-xs text-gray-500 mt-0.5">
-                          Login to track orders and checkout faster.
+                          {t("Login to track orders and checkout faster.")}
                         </div>
                       </DropdownMenuLabel>
 
@@ -578,7 +583,7 @@ export function Header() {
 
                       <DropdownMenuItem onClick={() => router.push('/track-order')} className="rounded-lg cursor-pointer">
                         <PackageSearch className="mr-2 h-4 w-4" />
-                        Track an order
+                        {t("Track an order")}
                       </DropdownMenuItem>
 
                       <DropdownMenuSeparator />
@@ -589,7 +594,7 @@ export function Header() {
                           className="w-full justify-start rounded-xl bg-blue-900 hover:bg-blue-800"
                         >
                           <Phone className="mr-2 h-4 w-4" />
-                          Continue with Phone
+                          {t("Continue with Phone")}
                         </Button>
 
                         <Button
@@ -598,7 +603,7 @@ export function Header() {
                           variant="outline"
                         >
                           <Mail className="mr-2 h-4 w-4" />
-                          Continue with Email
+                          {t("Continue with Email")}
                         </Button>
                       </div>
                     </>
@@ -624,7 +629,7 @@ export function Header() {
                     mobileSearchInputRef.current = el;
                   }}
                   type="search"
-                  placeholder="Search products..."
+                  placeholder={t("Search products...")}
                   value={searchQuery}
                   onFocus={() => {
                     cancelBlurClose();
@@ -664,19 +669,19 @@ export function Header() {
         <div className="flex items-center justify-around h-16 px-1 pb-1">
           <Link href="/" prefetch className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full rounded-lg active:bg-white/10 transition-colors touch-manipulation focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent]">
             <Home className="h-5 w-5 text-white" />
-            <span className="text-[11px] font-medium text-white/90">Home</span>
+            <span className="text-[11px] font-medium text-white/90">{t("Home")}</span>
           </Link>
           <button
             onClick={() => setMobileSearchOpen((v) => !v)}
             className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full rounded-lg active:bg-white/10 transition-colors touch-manipulation focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent]"
-            aria-label="Search products"
+            aria-label={t("Search products")}
           >
             <Search className="h-5 w-5 text-white" />
-            <span className="text-[11px] font-medium text-white/90">Search</span>
+            <span className="text-[11px] font-medium text-white/90">{t("Search")}</span>
           </button>
           <Link href="/cart" prefetch className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full relative rounded-lg active:bg-white/10 transition-colors touch-manipulation focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent]">
             <ShoppingCart className="h-5 w-5 text-white" />
-            <span className="text-[11px] font-medium text-white/90">Cart</span>
+            <span className="text-[11px] font-medium text-white/90">{t("Cart")}</span>
             {itemCount > 0 && (
               <span className="absolute top-0.5 right-1/4">
                 <Badge className="bg-red-600 hover:bg-red-600 text-white px-1.5 py-0 text-[9px] rounded-full shadow">
@@ -687,7 +692,7 @@ export function Header() {
           </Link>
           <Link href="/wishlist" prefetch className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full relative rounded-lg active:bg-white/10 transition-colors touch-manipulation focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent]">
             <Heart className="h-5 w-5 text-white" />
-            <span className="text-[11px] font-medium text-white/90">Wishlist</span>
+            <span className="text-[11px] font-medium text-white/90">{t("Wishlist")}</span>
             {wishlistCount > 0 && (
               <span className="absolute top-0.5 right-1/4">
                 <Badge className="bg-orange-500 hover:bg-orange-500 text-white px-1.5 py-0 text-[9px] rounded-full shadow">
@@ -698,7 +703,7 @@ export function Header() {
           </Link>
           <Link href={user ? '/dashboard' : '/login'} prefetch className="flex flex-col items-center justify-center gap-0.5 flex-1 h-full rounded-lg active:bg-white/10 transition-colors touch-manipulation focus:outline-none focus-visible:outline-none [-webkit-tap-highlight-color:transparent]">
             <User className="h-5 w-5 text-white" />
-            <span className="text-[11px] font-medium text-white/90">Account</span>
+            <span className="text-[11px] font-medium text-white/90">{t("Account")}</span>
           </Link>
         </div>
         {/* Safe area padding for iOS notch devices */}

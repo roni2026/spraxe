@@ -1,5 +1,9 @@
 'use client';
 
+import { useLocale } from '@/components/locale-provider';
+
+import { Together, WatchStock } from '@/components/home/shopping-tools';
+import { requiresAdvance, bkashAvailable } from '@/lib/cart/payment-policy';
 import { SafeRichText } from '@/components/ui/safe-rich-text';
 import { categorySlug } from '@/lib/seo/categories';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -206,22 +210,23 @@ function stripHtml(s: string) {
 }
 
 function ShoppingBenefitsCard({ className = '' }: { className?: string }) {
+  const { t } = useLocale();
   return (
     <Card className={`border-gray-100 shadow-sm rounded-2xl ${className}`.trim()}>
       <CardContent className="p-5">
-        <div className="text-sm font-extrabold text-gray-900">Shopping benefits</div>
+        <div className="text-sm font-extrabold text-gray-900">{t("Shopping benefits")}</div>
         <div className="mt-3 space-y-2 text-sm text-gray-600">
           <div className="flex items-start gap-2">
             <span className="mt-0.5 text-blue-900">•</span>
-            Verified products and responsive support.
+            {t("Verified products and responsive support.")}
           </div>
           <div className="flex items-start gap-2">
             <span className="mt-0.5 text-blue-900">•</span>
-            Fast checkout and easy cart experience.
+            {t("Fast checkout and easy cart experience.")}
           </div>
           <div className="flex items-start gap-2">
             <span className="mt-0.5 text-blue-900">•</span>
-            Nationwide delivery assistance via WhatsApp.
+            {t("Nationwide delivery assistance via WhatsApp.")}
           </div>
         </div>
       </CardContent>
@@ -245,6 +250,7 @@ function Lightbox({
   onChange: (next: number) => void;
   title?: string;
 }) {
+  const { t } = useLocale();
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -263,15 +269,15 @@ function Lightbox({
 
   return (
     <div className="fixed inset-0 z-[100] bg-black/80">
-      <button className="absolute inset-0 cursor-zoom-out" onClick={onClose} aria-label="Close" />
+      <button className="absolute inset-0 cursor-zoom-out" onClick={onClose} aria-label={t("Close")} />
       <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-3">
         <div className="text-white text-sm font-semibold truncate">
-          {title ? title : 'Preview'} {images.length ? `(${safeIndex + 1}/${images.length})` : ''}
+          {title ? title : t("Preview")} {images.length ? `(${safeIndex + 1}/${images.length})` : ''}
         </div>
         <button
           className="h-10 w-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={t("Close")}
         >
           <X className="h-5 w-5 text-white" />
         </button>
@@ -284,7 +290,7 @@ function Lightbox({
               // eslint-disable-next-line @next/next/no-img-element
               <SafeImage src={img} alt="Preview" width={1600} height={900} className="w-full h-auto max-h-[75vh] object-contain bg-black" />
             ) : (
-              <div className="h-[60vh] flex items-center justify-center text-white/60">No image</div>
+              <div className="h-[60vh] flex items-center justify-center text-white/60">{t("No image")}</div>
             )}
           </div>
 
@@ -293,7 +299,7 @@ function Lightbox({
               <button
                 onClick={() => onChange(safeIndex - 1)}
                 className="absolute left-0 top-1/2 -translate-y-1/2 h-11 w-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"
-                aria-label="Previous image"
+                aria-label={t("Previous image")}
               >
                 <ChevronLeft className="h-5 w-5 text-white" />
               </button>
@@ -301,7 +307,7 @@ function Lightbox({
               <button
                 onClick={() => onChange(safeIndex + 1)}
                 className="absolute right-0 top-1/2 -translate-y-1/2 h-11 w-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"
-                aria-label="Next image"
+                aria-label={t("Next image")}
               >
                 <ChevronLeft className="h-5 w-5 rotate-180 text-white" />
               </button>
@@ -322,6 +328,7 @@ function ProductCard({
   onQuickAdd: (id: string, name: string) => void;
   addingId: string | null;
 }) {
+  const { t } = useLocale();
   const { toggle: toggleWishlistId, isInWishlist } = useWishlist();
   const { toast } = useToast();
   const price = Number((p as any).price ?? (p as any).base_price ?? 0);
@@ -342,12 +349,12 @@ function ProductCard({
         <Link href={`/products/${p.slug}`} prefetch={false} className="block aspect-square bg-gray-100 rounded-t-xl overflow-hidden relative" aria-label={`View ${p.name}`}>
           {pct > 0 && (
             <div className="absolute top-2 left-2 bg-green-600 text-white text-[10px] px-2 py-0.5 rounded font-bold uppercase z-10">
-              {pct}% OFF
+              {pct}{t("% OFF")}
             </div>
           )}
           {outOfStock && (
             <div className="absolute top-2 right-2 bg-red-600 text-white text-[10px] px-2 py-0.5 rounded font-bold uppercase z-10">
-              OOS
+              {t("OOS")}
             </div>
           )}
 
@@ -360,13 +367,13 @@ function ProductCard({
               const next = !wishlisted;
               toggleWishlistId(wishKey);
               toast({
-                title: next ? 'Saved' : 'Removed',
-                description: next ? 'Added to wishlist.' : 'Removed from wishlist.',
+                title: next ? t("Saved") : t("Removed"),
+                description: next ? t("Added to wishlist.") : t("Removed from wishlist."),
               });
             }}
             className="absolute bottom-2 right-2 z-10 rounded-full bg-white/90 backdrop-blur p-2 shadow-sm border border-white/40 hover:bg-white"
-            aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-            title={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+            aria-label={wishlisted ? t("Remove from wishlist") : t("Add to wishlist")}
+            title={wishlisted ? t("Remove from wishlist") : t("Add to wishlist")}
           >
             <Heart className={`h-4 w-4 ${wishlisted ? 'fill-red-500 text-red-500' : 'text-gray-800'}`} />
           </button>
@@ -406,11 +413,11 @@ function ProductCard({
               disabled={addingId === p.id || outOfStock}
             >
               <ShoppingCart className="mr-1 h-3 w-3" />
-              {addingId === p.id ? '...' : 'Add'}
+              {addingId === p.id ? '...' : t("Add")}
             </Button>
             <Link href={`/products/${p.slug}`} prefetch={false} className="flex-shrink-0">
               <Button variant="outline" size="sm" className="h-8 text-xs bg-white">
-                View
+                {t("View")}
               </Button>
             </Link>
           </div>
@@ -433,6 +440,7 @@ function ReviewsSection({
   productId: string;
   onStats?: (stats: { count: number; average: number }) => void;
 }) {
+  const { t } = useLocale();
   const { toast } = useToast();
 
   const [authReady, setAuthReady] = useState(false);
@@ -562,7 +570,7 @@ function ReviewsSection({
     } catch (e: any) {
       console.error(e);
       toast({
-        title: 'Failed to load reviews',
+        title: t("Failed to load reviews"),
         description: e?.message || 'Please try again.',
         variant: 'destructive',
       });
@@ -622,11 +630,11 @@ function ReviewsSection({
 
   const submitReview = async () => {
     if (!userId) {
-      toast({ title: 'Login required', description: 'Please login to post a review.', variant: 'destructive' });
+      toast({ title: t("Login required"), description: t("Please login to post a review."), variant: 'destructive' });
       return;
     }
     if (!comment.trim()) {
-      toast({ title: 'Write something', description: 'Comment is required.', variant: 'destructive' });
+      toast({ title: t("Write something"), description: t("Comment is required."), variant: 'destructive' });
       return;
     }
 
@@ -648,11 +656,11 @@ function ReviewsSection({
 
         if (error) throw error;
 
-        toast({ title: 'Updated', description: 'Your review was updated.' });
+        toast({ title: t("Updated"), description: t("Your review was updated.") });
       } else {
         const { error } = await supabase.from('product_reviews').insert(payload);
         if (error) throw error;
-        toast({ title: 'Thanks!', description: 'Your review was posted.' });
+        toast({ title: t("Thanks!"), description: t("Your review was posted.") });
       }
 
       setComment('');
@@ -660,7 +668,7 @@ function ReviewsSection({
       await fetchReviews();
     } catch (e: any) {
       console.error(e);
-      toast({ title: 'Error', description: e?.message || 'Failed to submit review', variant: 'destructive' });
+      toast({ title: t("Error"), description: e?.message || 'Failed to submit review', variant: 'destructive' });
     } finally {
       setSubmitting(false);
     }
@@ -721,12 +729,12 @@ function ReviewsSection({
       <CardContent className="p-5">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <div className="text-lg font-extrabold text-gray-900">Reviews</div>
-            <div className="text-sm text-gray-600">Ratings and comments from customers.</div>
+            <div className="text-lg font-extrabold text-gray-900">{t("Reviews")}</div>
+            <div className="text-sm text-gray-600">{t("Ratings and comments from customers.")}</div>
           </div>
 
           <Button variant="outline" className="bg-white" onClick={fetchReviews} disabled={loading}>
-            Refresh
+            {t("Refresh")}
           </Button>
         </div>
 
@@ -734,20 +742,20 @@ function ReviewsSection({
 
         {/* Write review */}
         <div className="rounded-2xl border bg-gray-50 p-4">
-          <div className="text-sm font-bold text-gray-900">{myExistingReview ? 'Edit your review' : 'Write a review'}</div>
+          <div className="text-sm font-bold text-gray-900">{myExistingReview ? t("Edit your review") : t("Write a review")}</div>
 
           {!userId ? (
             <div className="mt-2 text-sm text-gray-600">
-              Please{' '}
+              {t("Please")}{' '}
               <Link className="text-blue-700 hover:underline" href="/login">
-                login
+                {t("login")}
               </Link>{' '}
-              to post a review.
+              {t("to post a review.")}
             </div>
           ) : (
             <div className="mt-3 space-y-3">
               <div className="flex items-center gap-2">
-                <div className="text-sm text-gray-700 font-semibold">Rating</div>
+                <div className="text-sm text-gray-700 font-semibold">{t("Rating")}</div>
                 <div className="flex items-center gap-1">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <button key={n} onClick={() => setRating(n)} className="p-1" aria-label={`Rate ${n}`} type="button">
@@ -758,18 +766,18 @@ function ReviewsSection({
               </div>
 
               <div>
-                <Label className="text-xs">Comment</Label>
+                <Label className="text-xs">{t("Comment")}</Label>
                 <textarea
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   className="w-full min-h-[72px] rounded-md border bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-200"
-                  placeholder="Write your experience..."
+                  placeholder={t("Write your experience...")}
                 />
               </div>
 
               <div className="flex gap-2">
                 <Button onClick={submitReview} disabled={submitting} className="bg-blue-900 hover:bg-blue-800">
-                  {submitting ? 'Submitting...' : myExistingReview ? 'Update Review' : 'Post Review'}
+                  {submitting ? t("Submitting...") : myExistingReview ? t("Update Review") : t("Post Review")}
                 </Button>
 
                 {myExistingReview && (
@@ -782,12 +790,12 @@ function ReviewsSection({
                     }}
                     type="button"
                   >
-                    Load my review
+                    {t("Load my review")}
                   </Button>
                 )}
               </div>
 
-              <div className="text-xs text-gray-500">Note: Your review will appear publicly after submitting.</div>
+              <div className="text-xs text-gray-500">{t("Note: Your review will appear publicly after submitting.")}</div>
             </div>
           )}
         </div>
@@ -802,7 +810,7 @@ function ReviewsSection({
             <Skeleton className="h-16 w-full rounded-xl" />
           </div>
         ) : reviews.length === 0 ? (
-          <div className="text-sm text-gray-600">No reviews yet. Be the first!</div>
+          <div className="text-sm text-gray-600">{t("No reviews yet. Be the first!")}</div>
         ) : (
           <div className="space-y-2 sm:space-y-4">
             {reviews.map((r) => {
@@ -844,7 +852,7 @@ function ReviewsSection({
                     </div>
 
                     {r.user_id && r.user_id === userId && (
-                      <Badge className="bg-blue-50 text-blue-800 border border-blue-200">You</Badge>
+                      <Badge className="bg-blue-50 text-blue-800 border border-blue-200">{t("You")}</Badge>
                     )}
                   </div>
 
@@ -854,7 +862,7 @@ function ReviewsSection({
                       {replies.map((rep) => (
                         <div key={rep.id} className="rounded-xl bg-gray-50 border p-3">
                           <div className="text-xs text-gray-500">
-                            Reply from{' '}
+                            {t("Reply from")}{' '}
                             <span className="font-semibold text-gray-700">{rep.profiles?.full_name || 'Admin'}</span> •{' '}
                             {formatDate(rep.created_at)}
                             {rep.admin_id === userId ? (
@@ -871,7 +879,7 @@ function ReviewsSection({
                   {isAdmin && (
                     <div className="mt-4 rounded-xl border bg-gray-50 p-3">
                       <div className="flex items-center justify-between gap-3">
-                        <div className="text-xs font-semibold text-gray-700">Admin reply</div>
+                        <div className="text-xs font-semibold text-gray-700">{t("Admin reply")}</div>
 
                         {myLast && (
                           <label className="text-xs text-gray-600 flex items-center gap-2 select-none cursor-pointer">
@@ -933,6 +941,7 @@ export default function ProductDetailClient({
   initialCategoryChain = [],
   initialRelated = [],
 }: ProductDetailClientProps) {
+  const { t } = useLocale();
   const { addToCart: addToCartContext, refreshCart } = useCart();
   const { items: compareItems, toggle, isInCompare, maxItems } = useCompare();
   const router = useRouter();
@@ -1031,7 +1040,7 @@ export default function ProductDetailClient({
     const already = isInCompare(product.id);
     if (!already && compareItems.length >= maxItems) {
       toast({
-        title: 'Compare limit reached',
+        title: t("Compare limit reached"),
         description: `You can compare up to ${maxItems} products. Remove one to add another.`,
       });
       return;
@@ -1054,7 +1063,7 @@ export default function ProductDetailClient({
     });
 
     toast({
-      title: already ? 'Removed from compare' : 'Added to compare',
+      title: already ? t("Removed from compare") : t("Added to compare"),
       description: 'Open Compare from the bottom bar to view side-by-side.',
     });
   };
@@ -1361,8 +1370,8 @@ export default function ProductDetailClient({
 
     if (isClothing && !selectedSize) {
       toast({
-        title: 'Select a size',
-        description: 'Please choose a size before adding this item to your cart.',
+        title: t("Select a size"),
+        description: t("Please choose a size before adding this item to your cart."),
         variant: 'destructive',
       });
       return false;
@@ -1371,7 +1380,7 @@ export default function ProductDetailClient({
     const safeQty = clamp(quantity, 1, maxQty || 1);
 
     if (maxQty === 0) {
-      toast({ title: 'Out of Stock', description: 'This product is currently unavailable.', variant: 'destructive' });
+      toast({ title: t("Out of Stock"), description: t("This product is currently unavailable."), variant: 'destructive' });
       return false;
     }
 
@@ -1379,12 +1388,12 @@ export default function ProductDetailClient({
     try {
       await addToCartContext(product.id, safeQty, { size: selectedSize || null });
       toast({
-        title: 'Added to Cart',
+        title: t("Added to Cart"),
         description: `${product.name} (${safeQty} ${(product as any).unit || ''}) added to your cart`,
       });
       return true;
     } catch {
-      toast({ title: 'Error', description: 'Failed to add to cart.', variant: 'destructive' });
+      toast({ title: t("Error"), description: t("Failed to add to cart."), variant: 'destructive' });
       return false;
     } finally {
       setAdding(false);
@@ -1410,8 +1419,8 @@ export default function ProductDetailClient({
   const handleCopyLink = async () => {
     const ok = await copyText(window.location.href);
     toast({
-      title: ok ? 'Link copied' : 'Copy failed',
-      description: ok ? 'You can now share it anywhere.' : 'Please copy manually from the address bar.',
+      title: ok ? t("Link copied") : t("Copy failed"),
+      description: ok ? t("You can now share it anywhere.") : 'Please copy manually from the address bar.',
       variant: ok ? 'default' : 'destructive',
     });
   };
@@ -1421,8 +1430,8 @@ export default function ProductDetailClient({
     const next = !wishlisted;
     toggleWishlistId(String((product as any).color_group_id || product.id));
     toast({
-      title: next ? 'Saved' : 'Removed',
-      description: next ? 'Added to wishlist.' : 'Removed from wishlist.',
+      title: next ? t("Saved") : t("Removed"),
+      description: next ? t("Added to wishlist.") : t("Removed from wishlist."),
     });
   };
 
@@ -1430,9 +1439,9 @@ export default function ProductDetailClient({
     setAddingId(id);
     try {
       await addToCartContext(id, 1);
-      toast({ title: 'Added to cart', description: `${name} added to your cart.` });
+      toast({ title: t("Added to cart"), description: `${name} added to your cart.` });
     } catch {
-      toast({ title: 'Error', description: 'Failed to add item to cart.', variant: 'destructive' });
+      toast({ title: t("Error"), description: t("Failed to add item to cart."), variant: 'destructive' });
     } finally {
       setAddingId(null);
     }
@@ -1475,15 +1484,15 @@ export default function ProductDetailClient({
             <div className="flex items-start gap-3">
               <AlertTriangle className="h-6 w-6 text-red-700 mt-0.5" />
               <div>
-                <div className="text-lg font-extrabold text-gray-900">Could not load product</div>
+                <div className="text-lg font-extrabold text-gray-900">{t("Could not load product")}</div>
                 <div className="text-sm text-gray-600 mt-1">{errorMsg}</div>
                 <div className="mt-4 flex gap-2">
                   <Button className="bg-blue-900 hover:bg-blue-800" onClick={fetchAll}>
-                    Retry
+                    {t("Retry")}
                   </Button>
                   <Link href="/products">
                     <Button variant="outline" className="bg-white">
-                      Back to products
+                      {t("Back to products")}
                     </Button>
                   </Link>
                 </div>
@@ -1503,10 +1512,10 @@ export default function ProductDetailClient({
         <div className="flex-1 flex items-center justify-center">
           <div className="text-center bg-white border border-gray-100 rounded-2xl p-8 shadow-sm">
             <Package className="w-14 h-14 text-gray-300 mx-auto mb-3" />
-            <h2 className="text-2xl font-extrabold text-gray-900 mb-2">Product Not Found</h2>
+            <h2 className="text-2xl font-extrabold text-gray-900 mb-2">{t("Product Not Found")}</h2>
             <p className="text-gray-600 mb-4">The product you&apos;re looking for doesn&apos;t exist.</p>
             <Link href="/products">
-              <Button className="bg-blue-900 hover:bg-blue-800">Back to Products</Button>
+              <Button className="bg-blue-900 hover:bg-blue-800">{t("Back to Products")}</Button>
             </Link>
           </div>
         </div>
@@ -1531,8 +1540,8 @@ export default function ProductDetailClient({
           <Truck className="h-5 w-5" />
         </div>
         <div className="min-w-0">
-          <div className="text-sm font-extrabold text-gray-900">Fast delivery</div>
-          <div className="text-xs text-gray-500">Inside Dhaka & nationwide</div>
+          <div className="text-sm font-extrabold text-gray-900">{t("Fast delivery")}</div>
+          <div className="text-xs text-gray-500">{t("Inside Dhaka & nationwide")}</div>
         </div>
       </div>
 
@@ -1541,8 +1550,8 @@ export default function ProductDetailClient({
           <ShieldCheck className="h-5 w-5" />
         </div>
         <div className="min-w-0">
-          <div className="text-sm font-extrabold text-gray-900">Secure checkout</div>
-          <div className="text-xs text-gray-500">Safe payments & privacy</div>
+          <div className="text-sm font-extrabold text-gray-900">{t("Secure checkout")}</div>
+          <div className="text-xs text-gray-500">{t("Safe payments & privacy")}</div>
         </div>
       </div>
 
@@ -1551,8 +1560,8 @@ export default function ProductDetailClient({
           <RotateCcw className="h-5 w-5" />
         </div>
         <div className="min-w-0">
-          <div className="text-sm font-extrabold text-gray-900">Easy support</div>
-          <div className="text-xs text-gray-500">WhatsApp assistance</div>
+          <div className="text-sm font-extrabold text-gray-900">{t("Easy support")}</div>
+          <div className="text-xs text-gray-500">{t("WhatsApp assistance")}</div>
         </div>
       </div>
     </div>
@@ -1563,12 +1572,12 @@ export default function ProductDetailClient({
       <CardContent className="p-5">
         <Tabs defaultValue="details" className="w-full">
           <TabsList className="w-full justify-start flex-wrap">
-            <TabsTrigger value="details">Details</TabsTrigger>
-            <TabsTrigger value="specs">Specs</TabsTrigger>
-            <TabsTrigger value="delivery">Delivery</TabsTrigger>
-            <TabsTrigger value="faq">FAQ</TabsTrigger>
+            <TabsTrigger value="details">{t("Details")}</TabsTrigger>
+            <TabsTrigger value="specs">{t("Specs")}</TabsTrigger>
+            <TabsTrigger value="delivery">{t("Delivery")}</TabsTrigger>
+            <TabsTrigger value="faq">{t("FAQ")}</TabsTrigger>
             <TabsTrigger value="reviews">
-              Reviews
+              {t("Reviews")}
               {reviewCount > 0 && (
                 <span className="ml-2 inline-flex items-center text-xs text-gray-600">({reviewCount})</span>
               )}
@@ -1601,13 +1610,13 @@ export default function ProductDetailClient({
                 <div className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">{descriptionRaw}</div>
               )
             ) : (
-              <div className="text-sm text-gray-500">No description provided.</div>
+              <div className="text-sm text-gray-500">{t("No description provided.")}</div>
             )}
 
             {tags.length > 0 && (
               <>
                 <Separator className="my-4" />
-                <div className="text-sm font-semibold text-gray-900 mb-2">Tags</div>
+                <div className="text-sm font-semibold text-gray-900 mb-2">{t("Tags")}</div>
                 <div className="flex flex-wrap gap-2">
                   {tags.slice(0, 20).map((t) => (
                     <Link key={t} href={`/products?tags=${encodeURIComponent(t)}`}>
@@ -1641,7 +1650,7 @@ export default function ProductDetailClient({
               </div>
             ) : (
               <div className="rounded-xl border bg-white p-4 text-sm text-gray-600">
-                No specifications have been added for this product yet.
+                {t("No specifications have been added for this product yet.")}
               </div>
             )}
           </TabsContent>
@@ -1649,19 +1658,19 @@ export default function ProductDetailClient({
           <TabsContent value="delivery" className="pt-4">
             <div className="space-y-3 text-sm text-gray-700">
               <div className="rounded-xl border bg-gray-50 p-4">
-                <div className="font-semibold text-gray-900">Delivery</div>
+                <div className="font-semibold text-gray-900">{t("Delivery")}</div>
                 <div className="mt-1 text-gray-600">
-                  Delivery time depends on location. Inside Dhaka usually faster. Nationwide available.
+                  {t("Delivery time depends on location. Inside Dhaka usually faster. Nationwide available.")}
                 </div>
               </div>
 
               <div className="rounded-xl border bg-gray-50 p-4">
-                <div className="font-semibold text-gray-900">Payment</div>
-                <div className="mt-1 text-gray-600">Secure checkout. You can contact support for payment assistance.</div>
+                <div className="font-semibold text-gray-900">{t("Payment")}</div>
+                <div className="mt-1 text-gray-600">{t("Secure checkout. You can contact support for payment assistance.")}</div>
               </div>
 
               <div className="rounded-xl border bg-gray-50 p-4">
-                <div className="font-semibold text-gray-900">Support</div>
+                <div className="font-semibold text-gray-900">{t("Support")}</div>
                 <div className="mt-1 text-gray-600">Need help? Use WhatsApp support from the buttons on this page.</div>
               </div>
             </div>
@@ -1671,7 +1680,7 @@ export default function ProductDetailClient({
             <div className="space-y-3 text-sm">
               <details className="rounded-xl border bg-white p-4">
                 <summary className="cursor-pointer font-semibold text-gray-900 flex items-center justify-between">
-                  How do I place an order?
+                  {t("How do I place an order?")}
                   <ChevronDown className="h-4 w-4 text-gray-500" />
                 </summary>
                 <div className="mt-2 text-gray-600">
@@ -1681,7 +1690,7 @@ export default function ProductDetailClient({
 
               <details className="rounded-xl border bg-white p-4">
                 <summary className="cursor-pointer font-semibold text-gray-900 flex items-center justify-between">
-                  What if the product is out of stock?
+                  {t("What if the product is out of stock?")}
                   <ChevronDown className="h-4 w-4 text-gray-500" />
                 </summary>
                 <div className="mt-2 text-gray-600">Check back later. You can also message us on WhatsApp for availability updates.</div>
@@ -1689,10 +1698,10 @@ export default function ProductDetailClient({
 
               <details className="rounded-xl border bg-white p-4">
                 <summary className="cursor-pointer font-semibold text-gray-900 flex items-center justify-between">
-                  Can I change quantity later?
+                  {t("Can I change quantity later?")}
                   <ChevronDown className="h-4 w-4 text-gray-500" />
                 </summary>
-                <div className="mt-2 text-gray-600">Yes — you can update quantities in the cart before checkout.</div>
+                <div className="mt-2 text-gray-600">{t("Yes — you can update quantities in the cart before checkout.")}</div>
               </details>
             </div>
           </TabsContent>
@@ -1712,17 +1721,17 @@ export default function ProductDetailClient({
       <main className="flex-1">
         <div className={isFashionLayout ? 'container mx-auto px-4 py-6 lg:py-8' : 'container mx-auto px-4 py-6 lg:py-10'}>
           <nav
-            aria-label="Breadcrumb"
+            aria-label={t("Breadcrumb")}
             className="flex items-center gap-1.5 text-sm text-gray-500 mb-5 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
           >
             <Link href="/" className="inline-flex items-center gap-1 leading-none hover:text-blue-900 shrink-0">
               <Home className="w-3.5 h-3.5 shrink-0" />
-              <span className="leading-none">Home</span>
+              <span className="leading-none">{t("Home")}</span>
             </Link>
 
             <ChevronRight className="w-3.5 h-3.5 text-gray-400 shrink-0 self-center" aria-hidden />
             <Link href="/products" className="inline-flex items-center leading-none hover:text-blue-900 shrink-0">
-              Products
+              {t("Products")}
             </Link>
 
             {categoryChain.map((cat) => (
@@ -1781,14 +1790,14 @@ export default function ProductDetailClient({
 
                   <div className="absolute top-4 left-4 flex flex-wrap gap-2">
                     {outOfStock && (
-                      <Badge className="bg-red-600 hover:bg-red-600 text-white rounded-full px-3 py-1">Out of stock</Badge>
+                      <Badge className="bg-red-600 hover:bg-red-600 text-white rounded-full px-3 py-1">{t("Out of stock")}</Badge>
                     )}
                     {!outOfStock && (product as any).is_featured && (
-                      <Badge className="bg-blue-900 hover:bg-blue-900 text-white rounded-full px-3 py-1">Featured</Badge>
+                      <Badge className="bg-blue-900 hover:bg-blue-900 text-white rounded-full px-3 py-1">{t("Featured")}</Badge>
                     )}
                     {pct > 0 && (
                       <Badge className="bg-green-600 hover:bg-green-600 text-white rounded-full px-3 py-1">
-                        {pct}% OFF
+                        {pct}{t("% OFF")}
                       </Badge>
                     )}
                   </div>
@@ -1797,7 +1806,7 @@ export default function ProductDetailClient({
 
                   <div className="absolute top-4 right-4 flex items-center gap-2">
                     <span className="hidden sm:inline-flex items-center rounded-full border border-white/40 bg-white/90 px-2.5 py-1 text-[11px] font-bold text-gray-900 shadow-sm">
-                      Compare
+                      {t("Compare")}
                     </span>
 
                     <Button
@@ -1805,8 +1814,8 @@ export default function ProductDetailClient({
                       size="icon"
                       className="rounded-full bg-white/90 hover:bg-white"
                       onClick={handleToggleCompare}
-                      aria-label={inCompare ? 'Remove from compare' : 'Add to compare'}
-                      title={inCompare ? 'Remove from compare' : 'Add to compare'}
+                      aria-label={inCompare ? t("Remove from compare") : t("Add to compare")}
+                      title={inCompare ? t("Remove from compare") : t("Add to compare")}
                     >
                       <GitCompare className={`h-4 w-4 ${inCompare ? 'text-blue-900' : 'text-gray-700'}`} />
                     </Button>
@@ -1816,7 +1825,7 @@ export default function ProductDetailClient({
                       size="icon"
                       className="rounded-full bg-white/90 hover:bg-white"
                       onClick={toggleWishlist}
-                      aria-label="Wishlist"
+                      aria-label={t("Wishlist")}
                     >
                       <Heart className={`h-4 w-4 ${wishlisted ? 'fill-red-500 text-red-500' : 'text-gray-700'}`} />
                     </Button>
@@ -1826,7 +1835,7 @@ export default function ProductDetailClient({
                       size="icon"
                       className="rounded-full bg-white/90 hover:bg-white"
                       onClick={handleCopyLink}
-                      aria-label="Copy link"
+                      aria-label={t("Copy link")}
                     >
                       <Copy className="h-4 w-4 text-gray-700" />
                     </Button>
@@ -1842,7 +1851,7 @@ export default function ProductDetailClient({
                           handleCopyLink();
                         }
                       }}
-                      aria-label="Share"
+                      aria-label={t("Share")}
                     >
                       <Share2 className="h-4 w-4 text-gray-700" />
                     </Button>
@@ -1853,9 +1862,9 @@ export default function ProductDetailClient({
                   <div className={isFashionLayout ? 'p-4 border-t border-gray-200' : 'p-4 border-t border-gray-100'}>
                     <div className="flex items-center justify-between mb-2">
                       <div className="text-xs text-gray-500">
-                        Images <span className="text-gray-300">•</span> {activeImage + 1}/{imgs.length}
+                        {t("Images")} <span className="text-gray-300">•</span> {activeImage + 1}/{imgs.length}
                       </div>
-                      <div className="text-xs text-gray-500">Hover to zoom</div>
+                      <div className="text-xs text-gray-500">{t("Hover to zoom")}</div>
                     </div>
 
                     <div className="overflow-x-auto pb-2">
@@ -1903,16 +1912,16 @@ export default function ProductDetailClient({
                   {/* Status pills */}
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs sm:text-sm font-bold ${outOfStock ? 'bg-red-600 text-white' : 'bg-blue-900 text-white'}`}>
-                      {outOfStock ? 'Out of stock' : `${product.stock_quantity} in stock`}
+                      {outOfStock ? t("Out of stock") : `${product.stock_quantity} in stock`}
                     </span>
                     {retail > 0 && retail > price && (
                       <span className="inline-flex items-center rounded-full bg-red-500 px-3 py-1 text-xs sm:text-sm font-bold text-white">
-                        {pct}% OFF
+                        {pct}{t("% OFF")}
                       </span>
                     )}
                     {!outOfStock && lowStock && (
                       <span className="inline-flex items-center rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700">
-                        Low stock
+                        {t("Low stock")}
                       </span>
                     )}
                   </div>
@@ -1931,10 +1940,10 @@ export default function ProductDetailClient({
                     {reviewCount > 0 ? (
                       <>
                         <span className="text-sm sm:text-base font-bold text-gray-900">{reviewAvg.toFixed(1)}</span>
-                        <span className="text-sm text-gray-500">({reviewCount} ratings)</span>
+                        <span className="text-sm text-gray-500">({reviewCount} {t("ratings)")}</span>
                       </>
                     ) : (
-                      <span className="text-sm text-gray-500">No reviews yet</span>
+                      <span className="text-sm text-gray-500">{t("No reviews yet")}</span>
                     )}
                   </div>
 
@@ -1945,7 +1954,7 @@ export default function ProductDetailClient({
                       <>
                         <div className="text-base sm:text-lg text-red-500 line-through font-semibold">{moneyBDT(retail)}</div>
                         <span className="inline-flex items-center rounded-full bg-green-100 px-3 py-1 text-xs sm:text-sm font-extrabold uppercase tracking-wide text-green-700">
-                          Save {moneyBDT(savings)}
+                          {t("Save")} {moneyBDT(savings)}
                         </span>
                       </>
                     )}
@@ -1955,7 +1964,7 @@ export default function ProductDetailClient({
                       The unnamed base product is NOT rendered as a "Default" swatch. */}
                   {variants.filter((v) => String((v as any).color_name || '').trim()).length > 0 && (
                     <div className="mt-4">
-                      <Label className="text-sm text-gray-700">Color</Label>
+                      <Label className="text-sm text-gray-700">{t("Color")}</Label>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {variants
                           .filter((v) => String((v as any).color_name || '').trim())
@@ -1980,7 +1989,7 @@ export default function ProductDetailClient({
                                 isOut && !active ? 'opacity-60 cursor-not-allowed' : 'bg-white',
                               ].join(' ')}
                               disabled={isOut && !active}
-                              title={isOut && !active ? 'Out of stock' : 'Select color'}
+                              title={isOut && !active ? t("Out of stock") : t("Select color")}
                             >
                               <span
                                 className="h-3.5 w-3.5 rounded-full border border-gray-300"
@@ -1988,7 +1997,7 @@ export default function ProductDetailClient({
                               />
                               <span className="whitespace-nowrap">{name}</span>
                               {isOut && (
-                                <span className="ml-1 text-[10px] font-extrabold text-red-600">OUT</span>
+                                <span className="ml-1 text-[10px] font-extrabold text-red-600">{t("OUT")}</span>
                               )}
                             </button>
                           );
@@ -1999,7 +2008,7 @@ export default function ProductDetailClient({
 
                   {isClothing && (
                     <div className="mt-4">
-                      <Label className="text-sm text-gray-700">Size</Label>
+                      <Label className="text-sm text-gray-700">{t("Size")}</Label>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {sizeOptions.map((size) => {
                           const active = selectedSize === size;
@@ -2019,10 +2028,10 @@ export default function ProductDetailClient({
                           );
                         })}
                       </div>
-                      {!selectedSize && <div className="mt-2 text-xs text-red-600">Please select a size to continue.</div>}
+                      {!selectedSize && <div className="mt-2 text-xs text-red-600">{t("Please select a size to continue.")}</div>}
                       {selectedSize && (
                         <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-xs text-gray-700">
-                          <div className="font-semibold text-blue-900">Measurements for {selectedSize}</div>
+                          <div className="font-semibold text-blue-900">{t("Measurements for")} {selectedSize}</div>
                           {selectedSizeDetails?.measurements?.length ? (
                             <div className="mt-2 grid gap-2 sm:grid-cols-2">
                               {selectedSizeDetails.measurements.map((m, idx) => (
@@ -2033,7 +2042,7 @@ export default function ProductDetailClient({
                               ))}
                             </div>
                           ) : (
-                            <div className="mt-1 text-xs text-gray-600">Measurements will be provided soon.</div>
+                            <div className="mt-1 text-xs text-gray-600">{t("Measurements will be provided soon.")}</div>
                           )}
                         </div>
                       )}
@@ -2045,14 +2054,14 @@ export default function ProductDetailClient({
                   <div className="space-y-3">
                     {/* Quantity */}
                     <div className="flex items-center gap-3 flex-wrap">
-                      <Label className="text-sm font-semibold text-gray-800 shrink-0">Quantity:</Label>
+                      <Label className="text-sm font-semibold text-gray-800 shrink-0">{t("Quantity:")}</Label>
                       <div className="inline-flex items-center rounded-xl border border-gray-200 bg-white overflow-hidden">
                         <button
                           type="button"
                           onClick={() => setQuantity((q) => clamp(q - 1, 1, maxQty || 1))}
                           disabled={quantity <= 1}
                           className="h-10 w-11 inline-flex items-center justify-center text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-white"
-                          aria-label="Decrease quantity"
+                          aria-label={t("Decrease quantity")}
                         >
                           <Minus className="h-4 w-4" />
                         </button>
@@ -2064,19 +2073,19 @@ export default function ProductDetailClient({
                           onClick={() => setQuantity((q) => clamp(q + 1, 1, maxQty || 1))}
                           disabled={maxQty > 0 ? quantity >= maxQty : true}
                           className="h-10 w-11 inline-flex items-center justify-center text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-white"
-                          aria-label="Increase quantity"
+                          aria-label={t("Increase quantity")}
                         >
                           <Plus className="h-4 w-4" />
                         </button>
                       </div>
                       {!outOfStock && (
-                        <span className="text-sm text-gray-500">{product.stock_quantity} available</span>
+                        <span className="text-sm text-gray-500">{product.stock_quantity} {t("available")}</span>
                       )}
                     </div>
 
                     {/* Total */}
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-semibold text-gray-700">Total</span>
+                      <span className="text-sm font-semibold text-gray-700">{t("Total")}</span>
                       <span className="text-lg font-extrabold text-gray-900">{moneyBDT(total)}</span>
                     </div>
                   </div>
@@ -2091,7 +2100,7 @@ export default function ProductDetailClient({
                       type="button"
                     >
                       <ShoppingCart className="mr-2 h-5 w-5" />
-                      {adding ? 'Adding...' : 'Add to cart'}
+                      {adding ? t("Adding...") : t("Add to cart")}
                     </Button>
 
                     <Button
@@ -2100,7 +2109,7 @@ export default function ProductDetailClient({
                       className="w-full bg-blue-900 hover:bg-blue-800 h-11 rounded-xl text-base font-extrabold text-white"
                     >
                       <CreditCard className="mr-2 h-5 w-5" />
-                      {adding ? 'Adding...' : 'Buy Now'}
+                      {adding ? t("Adding...") : t("Buy Now")}
                     </Button>
 
                     <Button
@@ -2116,19 +2125,24 @@ export default function ProductDetailClient({
                     <div className="grid grid-cols-2 gap-3">
                       <Button variant="outline" onClick={toggleWishlist} className="h-10 rounded-xl bg-white font-semibold text-sm" type="button">
                         <Heart className={`mr-2 h-4 w-4 ${wishlisted ? 'fill-red-500 text-red-500' : ''}`} />
-                        {wishlisted ? 'Saved' : 'Save'}
+                        {wishlisted ? t("Saved") : t("Save")}
                       </Button>
 
                       <Button variant="outline" onClick={handleCopyLink} className="h-10 rounded-xl bg-white font-semibold text-sm" type="button">
                         <Copy className="mr-2 h-4 w-4" />
-                        Copy link
+                        {t("Copy link")}
                       </Button>
                     </div>
 
+                    {requiresAdvance([{category:categoryChain.find(c=>c.id===product.category_id)?.name,price:product.price,quantity:1}]) &&
+                      <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
+                        Pay the delivery charge in advance via bKash and the balance on delivery.
+                        {!bkashAvailable && <Link href="/support" className="ml-1 underline">Contact support to arrange payment</Link>}
+                      </p>}
                     {outOfStock && (
                       <div className="rounded-2xl bg-red-50 border border-red-200 text-red-800 p-4 text-center">
-                        <div className="font-extrabold">Out of stock</div>
-                        <div className="text-sm">We are restocking soon. Please check back later.</div>
+                        <div className="font-extrabold">{t("Out of stock")}</div>
+                        <WatchStock key={product.id} id={product.id} />
                       </div>
                     )}
                   </div>
@@ -2147,6 +2161,7 @@ export default function ProductDetailClient({
           </div>
 
           <div className="mt-10 space-y-10">
+            {!isFashionLayout && !outOfStock && <Together key={product.id} product={product} />}
             {showBanner && (
               <section>
                 {banner?.link_url ? (
@@ -2184,12 +2199,12 @@ export default function ProductDetailClient({
               <section>
                 <div className="flex items-end justify-between mb-4">
                   <div>
-                    <div className="text-xl font-extrabold text-gray-900">Related products</div>
-                    <div className="text-sm text-gray-600">More items from the same category.</div>
+                    <div className="text-xl font-extrabold text-gray-900">{t("Related products")}</div>
+                    <div className="text-sm text-gray-600">{t("More items from the same category.")}</div>
                   </div>
                   <Link href="/products">
                     <Button variant="outline" className="bg-white" type="button">
-                      View all
+                      {t("View all")}
                     </Button>
                   </Link>
                 </div>
@@ -2205,8 +2220,8 @@ export default function ProductDetailClient({
               <section>
                 <div className="flex items-end justify-between mb-4">
                   <div>
-                    <div className="text-xl font-extrabold text-gray-900">Recently viewed</div>
-                    <div className="text-sm text-gray-600">Pick up where you left off.</div>
+                    <div className="text-xl font-extrabold text-gray-900">{t("Recently viewed")}</div>
+                    <div className="text-sm text-gray-600">{t("Pick up where you left off.")}</div>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -2221,8 +2236,8 @@ export default function ProductDetailClient({
               <section>
                 <div className="flex items-end justify-between mb-4">
                   <div>
-                    <div className="text-xl font-extrabold text-gray-900">You may also like</div>
-                    <div className="text-sm text-gray-600">Popular picks from our store.</div>
+                    <div className="text-xl font-extrabold text-gray-900">{t("You may also like")}</div>
+                    <div className="text-sm text-gray-600">{t("Popular picks from our store.")}</div>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -2276,10 +2291,10 @@ export default function ProductDetailClient({
             disabled={adding || outOfStock || (isClothing && !selectedSize)}
           >
             <CreditCard className="mr-2 h-5 w-5" />
-            {adding ? 'Adding...' : 'Buy Now'}
+            {adding ? t("Adding...") : t("Buy Now")}
           </Button>
 
-          <Button variant="outline" className="h-11 rounded-xl bg-white" onClick={toggleWishlist} aria-label="Wishlist" type="button">
+          <Button variant="outline" className="h-11 rounded-xl bg-white" onClick={toggleWishlist} aria-label={t("Wishlist")} type="button">
             <Heart className={`h-5 w-5 ${wishlisted ? 'fill-red-500 text-red-500' : ''}`} />
           </Button>
         </div>

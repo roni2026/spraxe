@@ -1,6 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useLocale } from '@/components/locale-provider';
+
+import { useEffect, useState, useRef } from 'react';
+import { requiresAdvance, bkashAvailable, bkashNumber as BKASH_NUMBER } from '@/lib/cart/payment-policy';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
@@ -29,9 +32,6 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 const SHIPPING_INSIDE_DHAKA = 60;
 const SHIPPING_OUTSIDE_DHAKA = 120;
-const BKASH_NUMBER = process.env.NEXT_PUBLIC_BKASH_NUMBER?.trim() ?? '';
-const bkashAvailable = /^01[3-9][0-9]{8}$/.test(BKASH_NUMBER);
-
 const isClothingCategory = (name?: string | null, slug?: string | null) => {
   const hay = `${name || ''} ${slug || ''}`.toLowerCase();
   const isGender = /\b(men|mens|man|mans|women|womens|woman|female|male)\b/i.test(hay);
@@ -59,6 +59,7 @@ function SkeletonLine({ className = '' }: { className?: string }) {
 const EMPTY_ADDRESS_PLACEHOLDER = 'N/A';
 
 export default function CartPage() {
+  const { t, language } = useLocale();
   const { user, profile, refreshProfile, loading: authLoading } = useAuth();
   const { items, removeItem, updateQuantity, updateItemSize, subtotal, clearCart, loading: cartLoading } = useCart();
   const router = useRouter();
@@ -69,7 +70,7 @@ export default function CartPage() {
   // Shipping speed selection removed (always standard)
   const shippingSpeed: 'standard' = 'standard';
 
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'bkash'>('cod');
+  const [preferredPayment, setPaymentMethod] = useState<'cod' | 'bkash'>('cod');
   const [trxId, setTrxId] = useState('');
 
   // ✅ Guest checkout (saved locally for next time)
@@ -78,6 +79,8 @@ export default function CartPage() {
   const [guestAddress, setGuestAddress] = useState('');
   const [orderNote, setOrderNote] = useState('');
 
+  const submitting = useRef(false);
+  const [remember, setRemember] = useState(false);
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [showCheckoutForm, setShowCheckoutForm] = useState(false);
 
@@ -91,6 +94,7 @@ export default function CartPage() {
     try {
       const raw = localStorage.getItem('guest_checkout');
       if (!raw) return;
+      setRemember(true);
       const saved = JSON.parse(raw || '{}');
       setGuestFullName(saved.full_name || '');
       setGuestPhone(saved.phone || '');
@@ -104,6 +108,11 @@ export default function CartPage() {
   const shippingCost = baseShipping;
   const total = Math.max(0, subtotal) + shippingCost;
 
+  const advance = requiresAdvance(items.map(({product,quantity}) => ({
+    category: product?.category_name, price: Number(product?.price), quantity,
+  })));
+  const paymentMethod = advance ? 'bkash' : preferredPayment;
+  const dueNow = advance ? shippingCost : paymentMethod === 'bkash' ? total : 0;
   const hasPhone = !!profile?.phone;
   // @ts-ignore
   const hasAddress = !!profile?.address;
@@ -120,7 +129,7 @@ export default function CartPage() {
       isClothingCategory(item.product?.category_name, item.product?.category_slug) && !String(item.size || '').trim()
   );
 
-  const isTrxOk = paymentMethod !== 'bkash' || !!trxId.trim();
+  const isTrxOk = paymentMethod !== 'bkash' || (bkashAvailable && /^[A-Za-z0-9]{6,32}$/.test(trxId.trim()));
   const canCheckout =
     cartCount > 0 && !isPlacingOrder && !missingSize && isTrxOk && (user ? isProfileComplete : isGuestComplete);
   const infoReady = user ? isProfileComplete : isGuestComplete;
@@ -128,8 +137,8 @@ export default function CartPage() {
   const handleConfirmOrder = async () => {
     if (missingSize) {
       toast({
-        title: 'Size required',
-        description: 'Please select a size for each clothing item before placing the order.',
+        title: t("Size required"),
+        description: t("Please select a size for each clothing item before placing the order."),
         variant: 'destructive',
       });
       return;
@@ -137,8 +146,8 @@ export default function CartPage() {
 
     if (paymentMethod === 'bkash' && !trxId.trim()) {
       toast({
-        title: 'TRX ID required',
-        description: 'Please enter your bKash transaction (TRX) ID to confirm the order.',
+        title: t("TRX ID required"),
+        description: t("Please enter your bKash transaction (TRX) ID to confirm the order."),
         variant: 'destructive',
       });
       return;
@@ -152,16 +161,16 @@ export default function CartPage() {
 
       if (!finalPhone) {
         toast({
-          title: 'Phone Missing',
-          description: 'Please add your phone number in your Profile.',
+          title: t("Phone Missing"),
+          description: t("Please add your phone number in your Profile."),
           variant: 'destructive',
         });
         return;
       }
       if (!finalAddress) {
         toast({
-          title: 'Address Missing',
-          description: 'Please add your address in your Profile.',
+          title: t("Address Missing"),
+          description: t("Please add your address in your Profile."),
           variant: 'destructive',
         });
         return;
@@ -169,30 +178,32 @@ export default function CartPage() {
     } else {
       if (!guestFullName.trim()) {
         toast({
-          title: 'Name missing',
-          description: 'Please enter your full name to place the order.',
+          title: t("Name missing"),
+          description: t("Please enter your full name to place the order."),
           variant: 'destructive',
         });
         return;
       }
       if (!guestPhoneOk) {
         toast({
-          title: 'Invalid phone',
-          description: 'Please enter a valid Bangladesh phone number (e.g. 01XXXXXXXXX).',
+          title: t("Invalid phone"),
+          description: t("Please enter a valid Bangladesh phone number (e.g. 01XXXXXXXXX)."),
           variant: 'destructive',
         });
         return;
       }
       if (!guestAddress.trim()) {
         toast({
-          title: 'Address missing',
-          description: 'Please enter your delivery address.',
+          title: t("Address missing"),
+          description: t("Please enter your delivery address."),
           variant: 'destructive',
         });
         return;
       }
     }
 
+    if (submitting.current) return;
+    submitting.current = true;
     setIsPlacingOrder(true);
 
     try {
@@ -204,6 +215,8 @@ export default function CartPage() {
         deliveryLocation,
         shippingSpeed,
         paymentMethod,
+        expectedTotal: total,
+        expectedAdvance: dueNow,
         trxId: trxId.trim() || null,
         orderNote: orderNote.trim() || null,
         guest: user
@@ -220,10 +233,18 @@ export default function CartPage() {
             },
       };
 
+      const fingerprint = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([user?.id,payload])));
+      const key = 'checkout:' + Array.from(new Uint8Array(fingerprint)).join('-');
+      let requestId: string = crypto.randomUUID();
+      try {
+        requestId = sessionStorage.getItem(key) || requestId;
+        sessionStorage.setItem(key, requestId);
+      } catch { /* Storage may be unavailable in private browsing. */ }
       const res = await fetch('/api/place-order', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Idempotency-Key': requestId,
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify(payload),
@@ -232,8 +253,8 @@ export default function CartPage() {
       const json = await res.json();
       if (!res.ok || !json?.ok) throw new Error(json?.message || 'Order failed');
 
-      // Save guest details for next time
-      if (!user) {
+      // Save guest details only with consent.
+      if (!user && remember) {
         try {
           localStorage.setItem(
             'guest_checkout',
@@ -247,9 +268,10 @@ export default function CartPage() {
       }
 
       await clearCart();
+      try { sessionStorage.removeItem(key); } catch {}
 
       // Trigger Invoice Email (non-blocking) for signed-in users
-      if (user?.email && token && json?.orderId) {
+      if (!json.replayed && user?.email && token && json?.orderId) {
         fetch('/api/send-invoice', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
@@ -257,7 +279,7 @@ export default function CartPage() {
         }).catch(() => {});
       }
 
-      toast({ title: 'Order Confirmed!', description: `Order #${json.orderNumber} placed successfully.` });
+      toast({ title: t("Order Confirmed!"), description: `Order #${json.orderNumber} placed successfully.` });
 
       if (user) {
         router.push('/dashboard');
@@ -272,8 +294,9 @@ export default function CartPage() {
       }
     } catch (error: any) {
       console.error(error);
-      toast({ title: 'Order Failed', description: error?.message || 'Order failed', variant: 'destructive' });
+      toast({ title: t("Order Failed"), description: error?.message || 'Order failed', variant: 'destructive' });
     } finally {
+      submitting.current = false;
       setIsPlacingOrder(false);
     }
   };
@@ -286,7 +309,7 @@ export default function CartPage() {
             <ShoppingBag className="h-4 w-4 text-blue-900" />
           </div>
           <div className="text-lg font-semibold text-gray-900">
-            {cartCount} item{cartCount > 1 ? 's' : ''} in cart
+            {language === "bn" ? `কার্টে ${cartCount}টি পণ্য` : `${cartCount} item${cartCount === 1 ? "" : "s"} in cart`}
           </div>
         </div>
         <Button
@@ -294,14 +317,14 @@ export default function CartPage() {
           className="h-9 text-red-600 hover:text-red-700 hover:bg-red-50"
           onClick={() => clearCart()}
         >
-          Clear cart
+          {t("Clear cart")}
         </Button>
       </div>
 
       {/* Cart Items Card */}
       <Card className="shadow-sm">
         <CardHeader className="border-b bg-white">
-          <CardTitle className="text-base text-gray-900">Items (আইটেম)</CardTitle>
+          <CardTitle className="text-base text-gray-900">{t("Items")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           <div className="divide-y lg:max-h-[520px] lg:overflow-y-auto">
@@ -330,7 +353,7 @@ export default function CartPage() {
                         />
                       ) : (
                         <div className="h-full w-full flex items-center justify-center text-xs text-gray-500">
-                          No image
+                          {t("No image")}
                         </div>
                       )}
                     </div>
@@ -340,25 +363,25 @@ export default function CartPage() {
                         <div className="min-w-0">
                           <div className="font-semibold text-gray-900 truncate">{item.product?.name}</div>
                           <div className="text-xs text-gray-500 mt-0.5">
-                            Unit price: <span className="font-medium text-gray-700">{fmtBDT(price)}</span>
+                            {t("Unit price:")} <span className="font-medium text-gray-700">{fmtBDT(price)}</span>
                           </div>
                           {colorName && (
                             <div className="mt-1 inline-flex items-center gap-2 text-xs text-gray-600">
                               <span className="h-2.5 w-2.5 rounded-full border" style={item.product?.color_hex ? { backgroundColor: item.product.color_hex } : undefined} />
-                              Color: <span className="font-semibold text-gray-800">{colorName}</span>
+                              {t("Color:")} <span className="font-semibold text-gray-800">{colorName}</span>
                             </div>
                           )}
                         </div>
 
                         <div className="text-right">
                           <div className="text-sm font-bold text-gray-900">{fmtBDT(lineTotal)}</div>
-                          <div className="text-xs text-gray-500">Line total</div>
+                          <div className="text-xs text-gray-500">{t("Line total")}</div>
                         </div>
                       </div>
 
                       {isClothing && (
                         <div className="mt-3">
-                          <div className="text-xs font-semibold text-gray-700">Size</div>
+                          <div className="text-xs font-semibold text-gray-700">{t("Size")}</div>
                           <div className="mt-2 flex flex-wrap gap-2">
                             {sizeOptions.map((size) => {
                               const active = item.size === size;
@@ -379,11 +402,11 @@ export default function CartPage() {
                             })}
                           </div>
                           {!item.size && (
-                            <div className="mt-1 text-xs text-red-600">Select a size to continue checkout (চেকআউটের জন্য সাইজ দিন)।</div>
+                            <div className="mt-1 text-xs text-red-600">{t("Select a size to continue checkout.")}</div>
                           )}
                           {item.size && (
                             <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-xs text-gray-700">
-                              <div className="font-semibold text-blue-900">Measurements for {item.size}</div>
+                              <div className="font-semibold text-blue-900">{t("Measurements for")} {item.size}</div>
                               {selectedSizeDetails?.measurements?.length ? (
                                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                                   {selectedSizeDetails.measurements.map((m, idx) => (
@@ -394,7 +417,7 @@ export default function CartPage() {
                                   ))}
                                 </div>
                               ) : (
-                                <div className="mt-1 text-xs text-gray-600">Measurements will be provided soon.</div>
+                                <div className="mt-1 text-xs text-gray-600">{t("Measurements will be provided soon.")}</div>
                               )}
                             </div>
                           )}
@@ -408,7 +431,7 @@ export default function CartPage() {
                             className="h-9 w-10 flex items-center justify-center hover:bg-gray-50 disabled:opacity-50"
                             onClick={() => updateQuantity(item.id, item.quantity - 1)}
                             disabled={item.quantity <= 1}
-                            aria-label="Decrease quantity"
+                            aria-label={t("Decrease quantity")}
                           >
                             <Minus className="h-4 w-4" />
                           </button>
@@ -418,7 +441,7 @@ export default function CartPage() {
                           <button
                             className="h-9 w-10 flex items-center justify-center hover:bg-gray-50"
                             onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                            aria-label="Increase quantity"
+                            aria-label={t("Increase quantity")}
                           >
                             <Plus className="h-4 w-4" />
                           </button>
@@ -432,7 +455,7 @@ export default function CartPage() {
                             onClick={() => removeItem(item.id)}
                           >
                             <Trash2 className="h-4 w-4 mr-2" />
-                            Remove (সরান)
+                            {t("Remove")}
                           </Button>
                         </div>
                       </div>
@@ -494,17 +517,23 @@ export default function CartPage() {
   const renderPaymentSummaryPanel = (idPrefix: string) => (
     <Card className="shadow-sm">
       <CardHeader className="border-b bg-white">
-        <CardTitle className="text-base text-gray-900">Payment & Summary</CardTitle>
+        <CardTitle className="text-base text-gray-900">{t("Payment & Summary")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5 p-5">
         <div className="space-y-3">
-          <Label className="text-base font-semibold text-gray-900">পেমেন্ট পদ্ধতি</Label>
+          <Label className="text-base font-semibold text-gray-900">{t("Payment method")}</Label>
+          {advance && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950" role="status">
+            <p>{t("An electronics item costing more than ৳5,000 requires the delivery charge in advance via bKash.")}</p>
+            <p className="mt-1 font-semibold">{t("Pay now")} {fmtBDT(shippingCost)} {t("· On delivery")} {fmtBDT(total - shippingCost)}</p>
+            {bkashAvailable ? <p>{t("We verify the transaction before shipping.")}</p> :
+              <p>{t("Advance payments are currently unavailable.")} <Link className="underline" href="/support">{t("Contact support")}</Link></p>}
+          </div>}
           <RadioGroup
             value={paymentMethod}
             onValueChange={(val: 'cod' | 'bkash') => setPaymentMethod(val)}
             className="grid gap-3"
           >
-            <div
+            {!advance && <div
               onClick={() => setPaymentMethod('cod')}
               className={`flex flex-col gap-2 rounded-xl border p-4 cursor-pointer ${
                 paymentMethod === 'cod' ? 'border-emerald-500 bg-emerald-50' : 'bg-white'
@@ -514,15 +543,15 @@ export default function CartPage() {
                 <div className="flex items-center gap-3">
                   <RadioGroupItem value="cod" id={`${idPrefix}-cod`} />
                   <Label htmlFor={`${idPrefix}-cod`} className="cursor-pointer font-semibold text-gray-900">
-                    Cash on Delivery (COD)
+                    {t("Cash on Delivery (COD)")}
                   </Label>
                 </div>
-                <span className="text-sm text-gray-600">Cash on Delivery</span>
+                <span className="text-sm text-gray-600">{t("Cash on Delivery")}</span>
               </div>
               {paymentMethod === 'cod' && (
-                <div className="text-sm text-gray-700">Pay with cash when your order is delivered.</div>
+                <div className="text-sm text-gray-700">{t("Pay with cash when your order is delivered.")}</div>
               )}
-            </div>
+            </div>}
 
             {bkashAvailable && (
               <div
@@ -535,26 +564,26 @@ export default function CartPage() {
                   <div className="flex items-center gap-3">
                     <RadioGroupItem value="bkash" id={`${idPrefix}-bkash`} />
                     <Label htmlFor={`${idPrefix}-bkash`} className="cursor-pointer font-semibold text-gray-900">
-                      বিকাশ
+                      {t("bKash")}
                     </Label>
                   </div>
-                  <span className="text-sm text-gray-600">আগে পেমেন্ট করুন</span>
+                  <span className="text-sm text-gray-600">{t("Pay in advance")}</span>
                 </div>
                 {paymentMethod === 'bkash' && (
                   <div className="space-y-3 rounded-lg border border-emerald-100 bg-white p-3">
                     <div className="text-sm font-semibold text-gray-900">
-                      এই নম্বরে টাকা পাঠান: <span className="font-bold">{BKASH_NUMBER}</span>
+                      {t("Send")} {fmtBDT(dueNow)} {t("via bKash to")} <span className="font-bold">{BKASH_NUMBER}</span>
                     </div>
-                    <div className="text-xs text-gray-600">টাকা পাঠানোর পর আপনার বিকাশ TRX ID লিখুন।</div>
+                    <div className="text-xs text-gray-600">{t("Enter the bKash transaction ID after sending payment.")}</div>
                     <div className="space-y-2">
                       <Label className="text-sm font-semibold text-gray-900">TRX ID</Label>
                       <Input
                         value={trxId}
                         onChange={(e) => setTrxId(e.target.value)}
-                        placeholder="Transaction ID দিন"
+                        placeholder={t("Enter transaction ID")}
                       />
                       {!isTrxOk && (
-                        <div className="text-xs text-red-600">TRX ID দিন যাতে আপনার পেমেন্ট যাচাই করা যায়।</div>
+                        <div className="text-xs text-red-600">{t("Enter the TRX ID so we can verify payment.")}</div>
                       )}
                     </div>
                   </div>
@@ -566,23 +595,23 @@ export default function CartPage() {
 
         <div className="space-y-2 text-sm">
           <div className="flex justify-between text-gray-600">
-            <span>Subtotal</span>
+            <span>{t("Subtotal")}</span>
             <span className="font-semibold">{fmtBDT(subtotal)}</span>
           </div>
           <div className="flex justify-between text-gray-600">
-            <span>Shipping</span>
+            <span>{t("Shipping")}</span>
             <span className="font-semibold">{fmtBDT(shippingCost)}</span>
           </div>
           <Separator />
           <div className="flex justify-between text-lg font-bold text-gray-900">
-            <span>Total</span>
+            <span>{t("Total")}</span>
             <span>{fmtBDT(total)}</span>
           </div>
         </div>
 
-        {!infoReady && <div className="text-xs text-red-600">Please fill in name, phone, and address to continue.</div>}
-        {paymentMethod === 'bkash' && !isTrxOk && (
-          <div className="text-xs text-red-600">Please provide the bKash TRX ID to continue.</div>
+        {!infoReady && <div className="text-xs text-red-600">{t("Please fill in name, phone, and address to continue.")}</div>}
+        {bkashAvailable && paymentMethod === 'bkash' && !isTrxOk && (
+          <div className="text-xs text-red-600">{t("Please provide the bKash TRX ID to continue.")}</div>
         )}
 
         <Button
@@ -590,7 +619,7 @@ export default function CartPage() {
           onClick={handleConfirmOrder}
           disabled={!canCheckout}
         >
-          {isPlacingOrder ? 'Processing...' : 'Confirm Order'}
+          {isPlacingOrder ? t("Processing...") : t("Confirm Order")}
         </Button>
       </CardContent>
     </Card>
@@ -606,14 +635,14 @@ export default function CartPage() {
               <div className="mx-auto h-12 w-12 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center">
                 <ShoppingBag className="h-6 w-6 text-blue-900" />
               </div>
-              <h2 className="text-xl font-semibold text-gray-900">Your cart is empty (কার্ট খালি)</h2>
-              <p className="text-sm text-gray-600">Browse products and add items to continue to checkout (পণ্য যোগ করে চেকআউট করুন)।</p>
+              <h2 className="text-xl font-semibold text-gray-900">{t("Your cart is empty")}</h2>
+              <p className="text-sm text-gray-600">{t("Browse products and add items to continue to checkout.")}</p>
               <div className="flex flex-col sm:flex-row justify-center gap-3 max-w-sm mx-auto">
                 <Link href="/products" className="w-full sm:w-auto">
-                  <Button className="w-full bg-blue-900 hover:bg-blue-800">Start Shopping</Button>
+                  <Button className="w-full bg-blue-900 hover:bg-blue-800">{t("Start Shopping")}</Button>
                 </Link>
                 <Link href="/" className="w-full sm:w-auto">
-                  <Button variant="outline" className="w-full">Back to Home</Button>
+                  <Button variant="outline" className="w-full">{t("Back to Home")}</Button>
                 </Link>
               </div>
             </CardContent>
@@ -624,27 +653,27 @@ export default function CartPage() {
             <div className="lg:sticky lg:top-24 lg:self-start space-y-4">
               <Card className="shadow-sm">
                 <CardHeader className="border-b bg-white">
-                  <CardTitle className="text-base text-gray-900">Order Summary</CardTitle>
+                  <CardTitle className="text-base text-gray-900">{t("Order Summary")}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4 p-5">
                   <div className="flex justify-between text-sm text-gray-600">
-                    <span>Subtotal ({items.length} items)</span>
+                    <span>{t("Subtotal (")}{items.length} {t("items)")}</span>
                     <span className="font-semibold text-gray-900">{fmtBDT(subtotal)}</span>
                   </div>
                   <div className="flex justify-between text-sm text-gray-600">
-                    <span>Shipping</span>
-                    <span className="font-semibold">Calculated at checkout</span>
+                    <span>{t("Shipping")}</span>
+                    <span className="font-semibold">{t("Calculated at checkout")}</span>
                   </div>
                   <Separator />
                   <div className="flex justify-between text-2xl font-bold text-gray-900">
-                    <span>Total</span>
+                    <span>{t("Total")}</span>
                     <span>{fmtBDT(subtotal)}</span>
                   </div>
                   <Button className="w-full h-10 sm:h-12 bg-gray-900 hover:bg-black text-white text-sm sm:text-base" onClick={() => setShowCheckoutForm(true)}>
-                    Place Order
+                    {t("Place Order")}
                   </Button>
                   <Link href="/products" className="block">
-                    <Button variant="outline" className="w-full h-11">Continue Shopping</Button>
+                    <Button variant="outline" className="w-full h-11">{t("Continue Shopping")}</Button>
                   </Link>
                 </CardContent>
               </Card>
@@ -654,21 +683,28 @@ export default function CartPage() {
           <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-8">
             <Card className="shadow-sm border-gray-200 overflow-hidden">
               <CardHeader className="bg-white border-b">
-                <CardTitle className="text-xl font-semibold text-gray-900">অর্ডার করতে নিচের তথ্যগুলি দিন</CardTitle>
+                <CardTitle className="text-xl font-semibold text-gray-900">{t("Enter your delivery details")}</CardTitle>
               </CardHeader>
               <CardContent className="p-6 space-y-5">
                 {missingSize && (
                   <Alert variant="destructive">
                     <AlertCircle className="h-4 w-4" />
-                    <AlertTitle>Size required</AlertTitle>
-                    <AlertDescription className="text-xs">Select a size for each clothing item before placing the order.</AlertDescription>
+                    <AlertTitle>{t("Size required")}</AlertTitle>
+                    <AlertDescription className="text-xs">{t("Select a size for each clothing item before placing the order.")}</AlertDescription>
                   </Alert>
                 )}
-                <div className="space-y-2"><div className="flex items-center justify-between"><Label className="text-base font-semibold text-gray-900">নাম</Label>{user && (<Link href="/dashboard" className="text-xs text-blue-700 hover:underline">Edit</Link>)}</div>{user ? (<Input value={profile?.full_name || ''} readOnly className="bg-gray-50" placeholder="আপনার নাম" />) : (<Input value={guestFullName} onChange={(e) => setGuestFullName(e.target.value)} placeholder="আপনার নাম" />)}</div>
-                <div className="space-y-2"><div className="flex items-center justify-between"><Label className="text-base font-semibold text-gray-900">মোবাইল নাম্বার</Label>{user && (<Link href="/dashboard" className="text-xs text-blue-700 hover:underline">Edit</Link>)}</div>{user ? (<Input value={profile?.phone || ''} readOnly className="bg-gray-50" placeholder="01XXXXXXXXX" />) : (<Input value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} placeholder="01XXXXXXXXX" inputMode="tel" />)}{!user && !guestPhoneOk && guestPhone.trim() && (<div className="text-xs text-red-600">Enter a valid BD phone (01XXXXXXXXX).</div>)}</div>
-                <div className="space-y-2"><div className="flex items-center justify-between"><Label className="text-base font-semibold text-gray-900">ঠিকানা</Label>{user && (<Link href="/dashboard" className="text-xs text-blue-700 hover:underline">Edit</Link>)}</div>{user ? (<Textarea value={(profile as any)?.address || ''} readOnly rows={3} className="bg-gray-50" placeholder="আপনার বাসার সম্পূর্ণ ঠিকানা" />) : (<Textarea value={guestAddress} onChange={(e) => setGuestAddress(e.target.value)} rows={3} placeholder="আপনার বাসার সম্পূর্ণ ঠিকানা" />)}</div>
-                <div className="space-y-2"><Label className="text-base font-semibold text-gray-900">অর্ডার নোট</Label><Textarea value={orderNote} onChange={(e) => setOrderNote(e.target.value)} rows={2} placeholder="স্পেশাল কিছু বলতে চাইলে লিখুন (অপশনাল)" /></div>
-                <div className="space-y-3"><Label className="text-base font-semibold text-gray-900">ডেলিভারি এলাকা</Label><RadioGroup value={deliveryLocation} onValueChange={(val: 'inside' | 'outside') => setDeliveryLocation(val)} className="grid gap-3"><div onClick={() => setDeliveryLocation('inside')} className={`flex items-center justify-between rounded-xl border p-4 cursor-pointer ${deliveryLocation === 'inside' ? 'border-emerald-500 bg-emerald-50' : 'bg-white'}`}><div className="flex items-center gap-3"><RadioGroupItem value="inside" id="inside" /><Label htmlFor="inside" className="cursor-pointer font-semibold text-gray-900">ঢাকা সিটির ভিতরে</Label></div><div className="text-lg font-bold text-gray-900">{fmtBDT(SHIPPING_INSIDE_DHAKA)}</div></div><div onClick={() => setDeliveryLocation('outside')} className={`flex items-center justify-between rounded-xl border p-4 cursor-pointer ${deliveryLocation === 'outside' ? 'border-emerald-500 bg-emerald-50' : 'bg-white'}`}><div className="flex items-center gap-3"><RadioGroupItem value="outside" id="outside" /><Label htmlFor="outside" className="cursor-pointer font-semibold text-gray-900">ঢাকা সিটির বাইরে</Label></div><div className="text-lg font-bold text-gray-900">{fmtBDT(SHIPPING_OUTSIDE_DHAKA)}</div></div></RadioGroup></div>
+                <div className="space-y-2"><div className="flex items-center justify-between"><Label className="text-base font-semibold text-gray-900">{t("Name")}</Label>{user && (<Link href="/dashboard" className="text-xs text-blue-700 hover:underline">{t("Edit")}</Link>)}</div>{user ? (<Input value={profile?.full_name || ''} readOnly className="bg-gray-50" placeholder={t("Your name")} />) : (<Input value={guestFullName} onChange={(e) => setGuestFullName(e.target.value)} placeholder={t("Your name")} />)}</div>
+                <div className="space-y-2"><div className="flex items-center justify-between"><Label className="text-base font-semibold text-gray-900">{t("Mobile number")}</Label>{user && (<Link href="/dashboard" className="text-xs text-blue-700 hover:underline">{t("Edit")}</Link>)}</div>{user ? (<Input value={profile?.phone || ''} readOnly className="bg-gray-50" placeholder="01XXXXXXXXX" />) : (<Input value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} placeholder="01XXXXXXXXX" inputMode="tel" />)}{!user && !guestPhoneOk && guestPhone.trim() && (<div className="text-xs text-red-600">{t("Enter a valid BD phone (01XXXXXXXXX).")}</div>)}</div>
+                <div className="space-y-2"><div className="flex items-center justify-between"><Label className="text-base font-semibold text-gray-900">{t("Address")}</Label>{user && (<Link href="/dashboard" className="text-xs text-blue-700 hover:underline">{t("Edit")}</Link>)}</div>{user ? (<Textarea value={(profile as any)?.address || ''} readOnly rows={3} className="bg-gray-50" placeholder={t("Your full delivery address")} />) : (<Textarea value={guestAddress} onChange={(e) => setGuestAddress(e.target.value)} rows={3} placeholder={t("Your full delivery address")} />)}</div>
+                {!user && <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={remember} onChange={e => {
+                    setRemember(e.target.checked);
+                    if (!e.target.checked) try { localStorage.removeItem('guest_checkout'); } catch {}
+                  }} />
+                  {t("Remember my delivery details on this device")}
+                </label>}
+                <div className="space-y-2"><Label className="text-base font-semibold text-gray-900">{t("Order note")}</Label><Textarea value={orderNote} onChange={(e) => setOrderNote(e.target.value)} rows={2} placeholder={t("Special instructions (optional)")} /></div>
+                <div className="space-y-3"><Label className="text-base font-semibold text-gray-900">{t("Delivery area")}</Label><RadioGroup value={deliveryLocation} onValueChange={(val: 'inside' | 'outside') => setDeliveryLocation(val)} className="grid gap-3"><div onClick={() => setDeliveryLocation('inside')} className={`flex items-center justify-between rounded-xl border p-4 cursor-pointer ${deliveryLocation === 'inside' ? 'border-emerald-500 bg-emerald-50' : 'bg-white'}`}><div className="flex items-center gap-3"><RadioGroupItem value="inside" id="inside" /><Label htmlFor="inside" className="cursor-pointer font-semibold text-gray-900">{t("Inside Dhaka city")}</Label></div><div className="text-lg font-bold text-gray-900">{fmtBDT(SHIPPING_INSIDE_DHAKA)}</div></div><div onClick={() => setDeliveryLocation('outside')} className={`flex items-center justify-between rounded-xl border p-4 cursor-pointer ${deliveryLocation === 'outside' ? 'border-emerald-500 bg-emerald-50' : 'bg-white'}`}><div className="flex items-center gap-3"><RadioGroupItem value="outside" id="outside" /><Label htmlFor="outside" className="cursor-pointer font-semibold text-gray-900">{t("Outside Dhaka city")}</Label></div><div className="text-lg font-bold text-gray-900">{fmtBDT(SHIPPING_OUTSIDE_DHAKA)}</div></div></RadioGroup></div>
                 <div className="lg:hidden">{renderPaymentSummaryPanel('mobile')}</div>
               </CardContent>
             </Card>

@@ -1,6 +1,11 @@
 
 'use client';
 
+import { useLocale } from '@/components/locale-provider';
+
+import { Spotlight, ShoppingLinks, StockAlerts } from './shopping-tools';
+import { sectionOrder, type Snapshot } from './storefront';
+import { titleBrand } from '@/lib/catalog-brands';
 import { categorySlug } from '@/lib/seo/categories';
 import { useEffect, useMemo, useState, useCallback, useRef, ReactNode } from 'react';
 import Link from 'next/link';
@@ -253,6 +258,7 @@ function MobileGridCarousel<T extends { id: string | number }>({
 
 
 type HomePageClientProps = {
+  snapshot?: Snapshot;
   initialProducts?: Product[];
   initialNewArrivals?: Product[];
   initialBestSellers?: Product[];
@@ -263,6 +269,7 @@ type HomePageClientProps = {
 };
 
 export default function HomePageClient({
+  snapshot = {},
   initialProducts = [],
   initialNewArrivals = [],
   initialBestSellers = [],
@@ -271,6 +278,7 @@ export default function HomePageClient({
   initialFeaturedImages = [],
   initialHomeMidBanner = null,
 }: HomePageClientProps) {
+  const { t } = useLocale();
   const router = useRouter();
   const { addToCart } = useCart();
   const { toggle: toggleWishlistId, isInWishlist } = useWishlist();
@@ -334,17 +342,18 @@ export default function HomePageClient({
       setRecentlyViewedLoading(true);
       // The recently viewed list stores group ids (color_group_id) when available.
       // For backward compatibility, it may contain product ids too.
-      const baseQuery = supabase
+      const baseQuery = () => supabase
         .from('products')
         .select(
           'id,name,slug,category_id,price,base_price,retail_price,images,stock_quantity,is_featured,total_sales,color_group_id,color_name,color_hex'
         )
         .eq('is_active', true)
+        .eq('approval_status', 'approved')
         .limit(24);
 
       const [{ data: byId, error: err1 }, { data: byGroup, error: err2 }] = await Promise.all([
-        baseQuery.in('id', list),
-        baseQuery.in('color_group_id', list).is('color_name', null),
+        baseQuery().in('id', list),
+        baseQuery().in('color_group_id', list).is('color_name', null),
       ]);
       if (err1) throw err1;
       if (err2) throw err2;
@@ -604,7 +613,7 @@ export default function HomePageClient({
     }
 
     if (!picked) {
-      toast({ title: 'Product unavailable', description: 'Please refresh and try again.', variant: 'destructive' });
+      toast({ title: t("Product unavailable"), description: t("Please refresh and try again."), variant: 'destructive' });
       return;
     }
 
@@ -644,7 +653,7 @@ export default function HomePageClient({
       });
     } catch {
       setBuyNowOpen(false);
-      toast({ title: 'Error', description: 'Failed to prepare checkout options.', variant: 'destructive' });
+      toast({ title: t("Error"), description: 'Failed to prepare checkout options.', variant: 'destructive' });
     } finally {
       setBuyNowLoading(false);
     }
@@ -683,7 +692,7 @@ export default function HomePageClient({
   const confirmBuyNowSelection = async () => {
     if (!buyNowSelection || !selectedBuyNowProduct) return;
     if (buyNowNeedsSize && !String(buyNowSelection.selectedSize || '').trim()) {
-      toast({ title: 'Select size', description: 'Please choose a size to continue.', variant: 'destructive' });
+      toast({ title: t("Select size"), description: t("Please choose a size to continue."), variant: 'destructive' });
       return;
     }
 
@@ -691,10 +700,10 @@ export default function HomePageClient({
     try {
       await addToCart(selectedBuyNowProduct.id, 1, { size: buyNowSelection.selectedSize || null });
       setBuyNowOpen(false);
-      toast({ title: 'Ready to checkout', description: `${selectedBuyNowProduct.name} added to your cart` });
+      toast({ title: t("Ready to checkout"), description: `${selectedBuyNowProduct.name} added to your cart` });
       router.push('/cart?checkout=1');
     } catch {
-      toast({ title: 'Error', description: 'Failed to add to cart', variant: 'destructive' });
+      toast({ title: t("Error"), description: 'Failed to add to cart', variant: 'destructive' });
     } finally {
       setBuyNowSubmitting(false);
     }
@@ -769,7 +778,7 @@ export default function HomePageClient({
       if (reqId !== expandedReqRef.current) return;
       console.warn('Category products load failed', e?.message || e);
       setExpandedProducts([]);
-      toast({ title: 'Could not load products', description: e?.message || 'Try again', variant: 'destructive' });
+      toast({ title: t("Could not load products"), description: e?.message || 'Try again', variant: 'destructive' });
     } finally {
       if (reqId === expandedReqRef.current) setExpandedLoading(false);
     }
@@ -856,7 +865,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
               <div className="absolute top-2 left-2">
                 <Badge className="bg-black/80 text-white border border-white/10 ">
                   <TrendingUp className="w-3 h-3 mr-1" />
-                  Sold {soldCount}
+                  {t("Sold")} {soldCount}
                 </Badge>
               </div>
             )}
@@ -864,7 +873,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
             {discountPct > 0 && (
               <div className="absolute top-2 right-2">
                 <Badge className="bg-emerald-600 text-white border border-emerald-700/20">
-                  {discountPct}% OFF
+                  {discountPct}{t("% OFF")}
                 </Badge>
               </div>
             )}
@@ -880,20 +889,20 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                 const next = !isInWishlist(key);
                 toggleWishlistId(key);
                 toast({
-                  title: next ? 'Saved' : 'Removed',
-                  description: next ? 'Added to wishlist.' : 'Removed from wishlist.',
+                  title: next ? t("Saved") : t("Removed"),
+                  description: next ? t("Added to wishlist.") : t("Removed from wishlist."),
                 });
               }}
               className="absolute bottom-2 right-2 z-10 rounded-full bg-white/90  p-1.5 md:p-2 shadow-sm border border-white/40 hover:bg-white"
-              aria-label={isInWishlist(String((product as any).color_group_id || product.id)) ? 'Remove from wishlist' : 'Add to wishlist'}
-              title={isInWishlist(String((product as any).color_group_id || product.id)) ? 'Remove from wishlist' : 'Add to wishlist'}
+              aria-label={isInWishlist(String((product as any).color_group_id || product.id)) ? t("Remove from wishlist") : t("Add to wishlist")}
+              title={isInWishlist(String((product as any).color_group_id || product.id)) ? t("Remove from wishlist") : t("Add to wishlist")}
             >
               <Heart className={`h-4 w-4 ${isInWishlist(String((product as any).color_group_id || product.id)) ? 'fill-red-500 text-red-500' : 'text-gray-800'}`} />
             </button>
 
             {outOfStock && (
               <div className="absolute inset-0 bg-white/70  flex items-center justify-center">
-                <Badge className="bg-gray-900 text-white border border-white/10">Out of stock</Badge>
+                <Badge className="bg-gray-900 text-white border border-white/10">{t("Out of stock")}</Badge>
               </div>
             )}
           </Link>
@@ -942,6 +951,32 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
     return (expandedProducts || []).filter((p) => String((p as any).supplier_name || '').trim() === expandedBrand);
   }, [expandedBrand, expandedProducts, expandedCategory]);
 
+  const brands = useMemo(() => {
+    const names = new Set(snapshot.brands || []);
+    for (const item of [...products, ...newArrivals, ...bestSellers]) {
+      const brand = String((item as any).supplier_name || '').trim() || titleBrand(item.name || '');
+      if (brand && !brand.includes(',')) names.add(brand);
+    }
+    return Array.from(names).sort();
+  }, [snapshot.brands, products, newArrivals, bestSellers]);
+
+  const [recommended, setRecommended] = useState<Product[]>([]);
+  useEffect(() => {
+    const ids = Array.from(new Set(recentlyViewed.map(p => p.category_id).filter(Boolean))).slice(0,3);
+    setRecommended([]);
+    if (!ids.length || snapshot.hidden?.includes('recommended')) return;
+    let active = true;
+    const seen = new Set(recentlyViewed.map(p => p.color_group_id || p.id));
+    void supabase.from('products')
+      .select('id,name,slug,category_id,price,retail_price,images,stock_quantity,color_group_id')
+      .in('category_id', ids).eq('is_active', true).eq('approval_status','approved')
+      .is('color_name', null).gt('stock_quantity',0).order('total_sales',{ascending:false}).limit(24)
+      .then(({data}: {data: Product[] | null}) => {
+        if (active && data) setRecommended(data.filter(p => !seen.has(p.color_group_id || p.id)).slice(0,8) as Product[]);
+      });
+    return () => { active = false; };
+  }, [recentlyViewed, snapshot.hidden]);
+
   const clearRecentlyViewed = () => {
     try {
       window.localStorage.setItem('recently_viewed_product_ids', JSON.stringify([]));
@@ -949,7 +984,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
       // ignore
     }
     setRecentlyViewed([]);
-    toast({ title: 'Cleared', description: 'Recently viewed list cleared.' });
+    toast({ title: t("Cleared"), description: t("Recently viewed list cleared.") });
   };
 
   return (
@@ -971,11 +1006,14 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
               >
                 <CarouselContent className="-ml-0">
                   {heroFeaturedImages.map((item: any, idx: number) => {
-                    const src = getFeaturedImageSrc(item, isMobileViewport);
+                    const src = getFeaturedImageSrc(item, false) || getFeaturedImageSrc(item, true);
+                    const mobile = getFeaturedImageSrc(item, true);
 
                     const slide = (
                       <div className="relative w-full h-[220px] md:h-[380px] bg-gray-100">
                         {src ? (
+                          <picture>
+                            {mobile && mobile !== src && <source media="(max-width: 767px)" srcSet={mobile} />}
                           <SafeImage
                             src={src}
                             alt={String(item?.title || 'Featured')}
@@ -986,9 +1024,10 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                             loading={idx === 0 ? undefined : 'lazy'}
                             draggable={false}
                           />
+                          </picture>
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-sm text-gray-500">
-                            Image unavailable
+                            {t("Image unavailable")}
                           </div>
                         )}
                       </div>
@@ -1012,7 +1051,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                   <>
                     <button type="button" onClick={() => setPaused(value => !value)}
                       className="absolute bottom-2 right-2 z-10 rounded-full bg-black/70 px-3 py-2 text-xs font-medium text-white">
-                      {paused ? 'Play slides' : 'Pause slides'}
+                      {paused ? t("Play slides") : t("Pause slides")}
                     </button>
                     <CarouselPrevious className="hidden md:flex left-2 bg-white/90 hover:bg-white border border-gray-200 shadow-sm text-gray-900 md:h-9 md:w-9" />
                     <CarouselNext className="hidden md:flex right-2 bg-white/90 hover:bg-white border border-gray-200 shadow-sm text-gray-900 md:h-9 md:w-9" />
@@ -1036,17 +1075,19 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
               </Carousel>
             ) : (
               <div className="bg-blue-950 px-6 py-12 text-center text-white">
-                <h2 className="mb-5 text-2xl font-bold">Explore Spraxe</h2>
-                <Link href="/products" className="inline-block rounded-full bg-white px-5 py-3 font-medium text-blue-950">Shop all products</Link>
+                <h2 className="mb-5 text-2xl font-bold">{t("Explore Spraxe")}</h2>
+                <Link href="/products" className="inline-block rounded-full bg-white px-5 py-3 font-medium text-blue-950">{t("Shop all products")}</Link>
               </div>
             )}
           </div>
         </div>
       </section>
 
-      {/* Recently viewed — hidden on mobile */}
+      <ShoppingLinks />
+      <StockAlerts />
+      {/* Recently viewed */}
       {(recentlyViewedLoading || recentlyViewed.length > 0) && (
-        <section className="hidden md:block relative py-7 md:py-10">
+        <section className="relative py-4 md:py-10">
           <div className="pointer-events-none absolute inset-0 -z-10">
             <div className="absolute -top-24 left-1/2 -translate-x-1/2 h-64 w-[90%] max-w-6xl rounded-[52px] bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.16),transparent_60%),radial-gradient(circle_at_bottom_right,rgba(249,115,22,0.12),transparent_55%)] blur-2xl" />
           </div>
@@ -1054,9 +1095,9 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
           <div className="w-full max-w-7xl mx-auto px-3 md:px-4">
             <div className="relative rounded-3xl p-[2px] bg-gradient-to-r from-white/60 via-slate-200/70 to-white/60 shadow-[0_18px_60px_-40px_rgba(15,23,42,0.45)]">
               <div className="rounded-[22px] bg-white border border-white/60 px-3 py-4 md:px-6 md:py-6">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <h2 className="font-heading text-base md:text-xl font-bold tracking-tight text-gray-900">
-                Recently Viewed
+                {t("Recently Viewed")}
               </h2>
               <div className="flex items-center gap-2">
                 <Button
@@ -1066,10 +1107,10 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                   onClick={clearRecentlyViewed}
                 >
                   <X className="h-4 w-4 mr-1.5" />
-                  Clear
+                  {t("Clear")}
                 </Button>
-                <Link href="/products" className="text-xs md:text-sm font-medium text-blue-700 hover:underline">
-                  Continue shopping
+                <Link href="/products" className="hidden md:inline text-sm font-medium text-blue-700 hover:underline">
+                  {t("Continue shopping")}
                 </Link>
               </div>
             </div>
@@ -1123,15 +1164,15 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
           <div className="flex items-end justify-between gap-3 mb-4 md:mb-5">
             <div>
               <h2 className="font-heading text-base md:text-2xl font-bold tracking-tight text-gray-900">
-                Shop by Category
+                {t("Shop by Category")}
               </h2>
-              <p className="mt-0.5 text-xs md:text-sm text-gray-500">Browse our most popular collections</p>
+              <p className="mt-0.5 text-xs md:text-sm text-gray-500">{t("Browse our most popular collections")}</p>
             </div>
             <Link
               href="/products"
               className="inline-flex items-center gap-0.5 text-xs md:text-sm font-semibold text-blue-900 hover:text-blue-700 shrink-0"
             >
-              See all <ChevronRight className="h-3.5 w-3.5 md:h-4 md:w-4" />
+              {t("See all")} <ChevronRight className="h-3.5 w-3.5 md:h-4 md:w-4" />
             </Link>
           </div>
 
@@ -1255,12 +1296,12 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
               <div>
                 <h3 className="text-xl md:text-2xl font-bold text-gray-900">{(expandedCategory as any).name}</h3>
-                <p className="text-xs md:text-sm text-gray-600">Browse products and filter by brand</p>
+                <p className="text-xs md:text-sm text-gray-600">{t("Browse products and filter by brand")}</p>
               </div>
               <div className="flex items-center gap-2">
                 <Link href={`/${categorySlug(expandedCategory.slug)}`} className="inline-flex">
                   <Button size="sm" className="h-8 bg-red-600 hover:bg-red-700 text-white shadow-sm">
-                    View all
+                    {t("View all")}
                   </Button>
                 </Link>
                 <Button
@@ -1273,7 +1314,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                     setExpandedBrand('All brand');
                   }}
                 >
-                  Close
+                  {t("Close")}
                 </Button>
               </div>
             </div>
@@ -1312,8 +1353,8 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
               ) : expandedFiltered.length === 0 ? (
                 <div className="text-center py-10 bg-gray-50 border border-gray-100 rounded-xl">
                   <Package className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                  <p className="text-gray-700 font-medium">No products found</p>
-                  <p className="text-gray-500 text-sm">Try another brand or category.</p>
+                  <p className="text-gray-700 font-medium">{t("No products found")}</p>
+                  <p className="text-gray-500 text-sm">{t("Try another brand or category.")}</p>
                 </div>
 ) : (
   <>
@@ -1345,8 +1386,30 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
         </section>
       )}
 
-      {/* New Arrivals */}
-      <section
+      {brands.length > 0 && <section className="mx-auto w-full max-w-7xl px-3 pt-5 md:px-4">
+        <h2 className="mb-3 font-heading text-lg font-bold md:text-2xl">{t("Shop by brand")}</h2>
+        <div className="flex gap-2 overflow-x-auto pb-3">
+          {brands.filter(brand => !brand.includes('/') && brand.length<=100).map(brand => <Link key={brand} prefetch={false} href={'/brands/'+encodeURIComponent(brand)}
+            className="shrink-0 rounded-full border border-slate-200 px-5 py-2 text-sm font-semibold text-blue-950 hover:border-blue-700">{brand}</Link>)}
+        </div>
+      </section>}
+
+      {sectionOrder(snapshot.sections).filter(key => !snapshot.hidden?.includes(key)).map(key => {
+        const grid = (rows: any[]) => <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+          {rows.map(product => <ProductCard key={product.id} product={product} />)}
+        </div>;
+        if (key === 'flash') return snapshot.deals?.length && snapshot.ends ?
+          <Spotlight key={key} end={snapshot.ends}>{grid(snapshot.deals)}</Spotlight> : null;
+        if (key === 'trending' || key === 'recommended') {
+          const rows = key === 'trending' ? snapshot.trending : recommended;
+          return rows?.length ? <section key={key} className="mx-auto w-full max-w-7xl px-3 py-6 md:px-4">
+            <h2 className="font-heading text-lg font-bold md:text-2xl">{key === 'trending' ? t('Trending now') : t('Recommended for you')}</h2>
+            <p className="mb-4 text-sm text-slate-600">{key === 'trending' ? t('Based on delivered orders from the last 30 days') : t('From categories you recently viewed')}</p>
+            {grid(rows)}
+          </section> : null;
+        }
+        if (key === 'arrivals') return (
+      <section key={key}
         className="relative py-7 md:py-12"
         style={{ contentVisibility: 'auto', containIntrinsicSize: '800px' }}
       >
@@ -1360,13 +1423,13 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-heading text-base md:text-2xl font-bold tracking-tight text-gray-900">
-                New Arrivals
+                {t("New Arrivals")}
               </h2>
-              <p className="text-xs md:text-sm text-gray-600">Freshly added products</p>
+              <p className="text-xs md:text-sm text-gray-600">{t("Freshly added products")}</p>
             </div>
             <Link href="/products">
               <Button variant="outline" size="sm" className="h-7 md:h-8 text-[11px] md:text-xs">
-                View All
+                {t("View All")}
               </Button>
             </Link>
           </div>
@@ -1386,8 +1449,8 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
           ) : newArrivals.length === 0 ? (
             <div className="text-center py-10 bg-gray-50 border border-gray-100 rounded-xl">
               <Package className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-              <p className="text-gray-700 font-medium">No new arrivals yet</p>
-              <p className="text-gray-500 text-sm">They will show up as products are added.</p>
+              <p className="text-gray-700 font-medium">{t("No new arrivals yet")}</p>
+              <p className="text-gray-500 text-sm">{t("They will show up as products are added.")}</p>
             </div>
 ) : (
   <>
@@ -1418,9 +1481,9 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
           </div>
         </div>
       </section>
-
-      {/* Best Sellers */}
-      <section
+        );
+        if (key === 'best') return (
+      <section key={key}
         className="relative py-7 md:py-12"
         style={{ contentVisibility: 'auto', containIntrinsicSize: '800px' }}
       >
@@ -1435,13 +1498,13 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-heading text-base md:text-2xl font-bold tracking-tight text-gray-900">
-                Best Sellers
+                {t("Best Sellers")}
               </h2>
-              <p className="text-xs md:text-sm text-gray-600">Based on real order quantities</p>
+              <p className="text-xs md:text-sm text-gray-600">{t("Based on real order quantities")}</p>
             </div>
             <Link href="/products">
               <Button variant="outline" size="sm" className="h-7 md:h-8 text-[11px] md:text-xs">
-                View All
+                {t("View All")}
               </Button>
             </Link>
           </div>
@@ -1461,7 +1524,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
           ) : bestSellers.length === 0 ? (
             <div className="text-center py-10 bg-white/70 rounded-xl shadow-sm">
               <Package className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-              <p className="text-gray-700 font-medium">No best sellers yet</p>
+              <p className="text-gray-700 font-medium">{t("No best sellers yet")}</p>
               <p className="text-gray-500 text-sm">They will appear once orders are placed.</p>
             </div>
           ) : (
@@ -1482,9 +1545,9 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
           </div>
         </div>
       </section>
-
-      {/* Featured Products */}
-      <section className="relative py-7 md:py-12">
+        );
+        if (key === 'featured') return (
+      <section key={key} className="relative py-7 md:py-12">
         <div className="pointer-events-none absolute inset-0 -z-10">
           <div className="absolute -top-24 right-[-6rem] h-80 w-80 rounded-full bg-blue-200/20 blur-3xl" />
           <div className="absolute -bottom-28 left-[-7rem] h-96 w-96 rounded-full bg-emerald-200/18 blur-3xl" />
@@ -1495,13 +1558,13 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="font-heading text-base md:text-2xl font-bold tracking-tight text-gray-900">
-                Featured Products
+                {t("Featured Products")}
               </h2>
-              <p className="text-xs md:text-sm text-gray-600">Top picks selected by us</p>
+              <p className="text-xs md:text-sm text-gray-600">{t("Top picks selected by us")}</p>
             </div>
             <Link href="/featured">
               <Button variant="outline" size="sm" className="h-7 md:h-8 text-[11px] md:text-xs">
-                View All
+                {t("View All")}
               </Button>
             </Link>
           </div>
@@ -1521,7 +1584,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
           ) : products.length === 0 ? (
             <div className="text-center py-12">
               <Package className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-              <h3 className="text-xl font-semibold text-gray-900 mb-2">No Products Yet</h3>
+              <h3 className="text-xl font-semibold text-gray-900 mb-2">{t("No Products Yet")}</h3>
               <p className="text-gray-600 mb-4">Products will appear here once added.</p>
             </div>
           ) : (
@@ -1535,6 +1598,8 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
           </div>
         </div>
       </section>
+        );
+      })}
 
       {/* Mid-page banner */}
       {showBanner && (
@@ -1629,7 +1694,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                                     />
                                   ) : (
                                     <div className="flex h-full w-full items-center justify-center text-sm text-gray-500">
-                                      Image unavailable
+                                      {t("Image unavailable")}
                                     </div>
                                   )}
                                 </div>
@@ -1646,7 +1711,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                                   />
                                 ) : (
                                   <div className="flex h-full w-full items-center justify-center text-sm text-gray-500">
-                                    Image unavailable
+                                    {t("Image unavailable")}
                                   </div>
                                 )}
                               </div>
@@ -1721,7 +1786,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
       <Dialog open={buyNowOpen} onOpenChange={setBuyNowOpen}>
         <DialogContent className="sm:max-w-2xl rounded-2xl border-0 bg-gradient-to-b from-white to-blue-50/40 p-0 shadow-2xl overflow-hidden">
           <DialogHeader className="border-b bg-white/80 px-6 py-5">
-            <DialogTitle className="text-xl font-bold text-gray-900">Choose options before checkout</DialogTitle>
+            <DialogTitle className="text-xl font-bold text-gray-900">{t("Choose options before checkout")}</DialogTitle>
           </DialogHeader>
 
           {buyNowLoading || !buyNowSelection || !selectedBuyNowProduct ? (
@@ -1742,14 +1807,14 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-semibold text-gray-900 line-clamp-2">{selectedBuyNowProduct.name}</div>
                     <div className="mt-1 text-lg font-extrabold text-blue-900">{moneyBDT(getPrice(selectedBuyNowProduct))}</div>
-                    <div className="mt-1 text-xs text-gray-600">Color: {String((selectedBuyNowProduct as any).color_name || 'Default')}</div>
+                    <div className="mt-1 text-xs text-gray-600">{t("Color:")} {String((selectedBuyNowProduct as any).color_name || 'Default')}</div>
                   </div>
                 </div>
               </div>
 
               {buyNowSelection.variants.length > 1 && (
                 <div>
-                  <div className="text-sm font-semibold text-gray-800 mb-2">Select color</div>
+                  <div className="text-sm font-semibold text-gray-800 mb-2">{t("Select color")}</div>
                   <div className="flex flex-wrap gap-2">
                     {buyNowSelection.variants.map((variant) => {
                       const active = buyNowSelection.selectedVariantId === variant.id;
@@ -1775,7 +1840,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
 
               {buyNowSizeChart.length > 0 && (
                 <div className="rounded-xl border bg-white p-4">
-                  <div className="text-sm font-semibold text-gray-800 mb-2">Select size</div>
+                  <div className="text-sm font-semibold text-gray-800 mb-2">{t("Select size")}</div>
                   <div className="flex flex-wrap gap-2">
                     {buyNowSizeChart.map((entry) => {
                       const active = buyNowSelection.selectedSize === entry.size;
@@ -1794,7 +1859,7 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
 
                   {buyNowSelectedSizeDetails?.measurements?.length ? (
                     <div className="mt-3 rounded-lg bg-blue-50 p-3">
-                      <div className="text-xs font-semibold text-blue-900 mb-1">Measurements for {buyNowSelectedSizeDetails.size}</div>
+                      <div className="text-xs font-semibold text-blue-900 mb-1">{t("Measurements for")} {buyNowSelectedSizeDetails.size}</div>
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         {buyNowSelectedSizeDetails.measurements.map((m, i) => (
                           <div key={`${m.label}-${i}`} className="flex items-center justify-between rounded bg-white px-2 py-1.5">
@@ -1809,13 +1874,13 @@ Whether you’re enjoying music on your daily commute or relaxing at home, our a
               )}
 
               <div className="flex items-center justify-end gap-2 pt-1">
-                <Button variant="outline" onClick={() => setBuyNowOpen(false)}>Cancel</Button>
+                <Button variant="outline" onClick={() => setBuyNowOpen(false)}>{t("Cancel")}</Button>
                 <Button
                   onClick={confirmBuyNowSelection}
                   disabled={buyNowSubmitting || Number(selectedBuyNowProduct.stock_quantity || 0) <= 0}
                   className="bg-blue-900 hover:bg-blue-800"
                 >
-                  {buyNowSubmitting ? 'Preparing checkout...' : 'Continue to checkout'}
+                  {buyNowSubmitting ? t("Preparing checkout...") : t("Continue to checkout")}
                 </Button>
               </div>
             </div>
