@@ -23,14 +23,17 @@ export function isCloudinaryUploadUrl(src: string): boolean {
  * - If Cloudinary is not configured: return the original URL unchanged
  */
 export function buildCloudinaryUrl(originalUrl: string, width?: number): string {
-  if (!originalUrl) return originalUrl;
-  if (!CLOUDINARY_CLOUD && !isCloudinaryUploadUrl(originalUrl)) return originalUrl;
+  return deliveryUrl(originalUrl, isCloudinaryUploadUrl(originalUrl), width);
+}
+
+function deliveryUrl(originalUrl: string, upload: boolean, width?: number): string {
+  if (!originalUrl || (!CLOUDINARY_CLOUD && !upload)) return originalUrl;
 
   const transforms = ['f_auto', 'q_auto', 'c_limit'];
   if (width && Number.isFinite(width)) transforms.push(`w_${Math.round(width)}`);
   const t = transforms.join(',');
 
-  if (isCloudinaryUploadUrl(originalUrl)) {
+  if (upload) {
     // Avoid double-injecting transforms if a caller already transformed the URL.
     if (/\/image\/upload\/[^/]*f_auto/.test(originalUrl)) {
       if (width && !/\/w_\d+/.test(originalUrl)) {
@@ -48,7 +51,8 @@ export function buildCloudinaryUrl(originalUrl: string, width?: number): string 
 }
 
 export function buildCloudinarySrcSet(originalUrl: string, widths: number[]): string {
-  return widths.map((w) => `${buildCloudinaryUrl(originalUrl, w)} ${w}w`).join(', ');
+  const upload = isCloudinaryUploadUrl(originalUrl);
+  return widths.map((w) => `${deliveryUrl(originalUrl, upload, w)} ${w}w`).join(', ');
 }
 
 // Warm one display-size image only on thumbnail intent.

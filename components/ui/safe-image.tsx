@@ -156,13 +156,12 @@ export function SafeImage({
     return undefined;
   }, [useCloudinary, isData, normalized, thumbnail]);
 
-  const [imgSrc, setImgSrc] = React.useState<string>(initial);
-  const [imgSrcSet, setImgSrcSet] = React.useState<string | undefined>(initialSrcSet);
-  React.useEffect(() => {
-    didFallbackRef.current = false;
-    setImgSrc(initial);
-    setImgSrcSet(initialSrcSet);
-  }, [initial, initialSrcSet]);
+  // Only failures need state. Derive the normal URL directly so every
+  // thumbnail avoids an effect and source changes take effect in one render.
+  const [fallback, setFallback] = React.useState<{ source: string; url: string } | null>(null);
+  const failed = fallback?.source === initial;
+  const imgSrc = failed ? fallback.url : initial;
+  const imgSrcSet = failed ? undefined : initialSrcSet;
 
   // Let the browser select mobile artwork before hydration. Keep the desktop
   // image available if the mobile asset fails.
@@ -172,7 +171,7 @@ export function SafeImage({
   const mobileSet = mobile && (isCloudinaryUploadUrl(mobile) || (isRemoteUrl(mobile) && isCloudinaryEnabled()))
     ? buildCloudinarySrcSet(mobile, [360, 480, 640, 750, 960, 1280])
     : mobile;
-  const didFallbackRef = React.useRef(false);
+
 
   const handleError: React.ReactEventHandler<HTMLImageElement> = (e) => {
     if (mobile && window.matchMedia('(max-width: 767px)').matches) {
@@ -187,18 +186,11 @@ export function SafeImage({
 
     if (!normalized) return;
     if (!isRemoteUrl(normalized)) return;
-    if (didFallbackRef.current) return;
-    didFallbackRef.current = true;
-
-    if (useCloudinary && (imgSrc.includes('res.cloudinary.com') || imgSrcSet)) {
-      setImgSrcSet(undefined);
-      if (isCloudinaryUploadUrl(normalized)) setImgSrc(normalized);
-      else setImgSrc(isSupabaseUrl(normalized) ? normalized : toProxyUrl(normalized));
-      return;
-    }
-
-    const isProxied = imgSrc.startsWith('/api/image-proxy');
-    setImgSrc(isProxied ? normalized : toProxyUrl(normalized));
+    if (failed) return;
+    const direct = useCloudinary
+      ? isCloudinaryUploadUrl(normalized) || isSupabaseUrl(normalized)
+      : imgSrc.startsWith('/api/image-proxy');
+    setFallback({ source: initial, url: direct ? normalized : toProxyUrl(normalized) });
   };
 
   if ((isLocal || remoteOkForNextImage) && !mobileSrc) {

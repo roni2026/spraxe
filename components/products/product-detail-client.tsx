@@ -24,7 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from '@/hooks/use-toast';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SafeImage } from '@/components/ui/safe-image';
 import { gallerySizes, preloadImages } from '@/lib/cloudinary/url';
@@ -319,7 +319,7 @@ function Lightbox({
   );
 }
 
-function ProductCard({
+const ProductCard = React.memo(function ProductCard({
   p,
   onQuickAdd,
   addingId,
@@ -330,7 +330,6 @@ function ProductCard({
 }) {
   const { t } = useLocale();
   const { toggle: toggleWishlistId, isInWishlist } = useWishlist();
-  const { toast } = useToast();
   const price = Number((p as any).price ?? (p as any).base_price ?? 0);
   const retail = Number((p as any).retail_price ?? 0);
   const pct = percentOff(retail, price);
@@ -425,7 +424,7 @@ function ProductCard({
       </CardContent>
     </Card>
   );
-}
+});
 
 /**
  * ✅ Robust Reviews + Admin Replies (works with your schema style)
@@ -441,7 +440,6 @@ function ReviewsSection({
   onStats?: (stats: { count: number; average: number }) => void;
 }) {
   const { t } = useLocale();
-  const { toast } = useToast();
 
   const [authReady, setAuthReady] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
@@ -935,6 +933,25 @@ type ProductDetailClientProps = {
   initialRelated?: ProductEx[];
 };
 
+const subscribeToNothing = () => () => {};
+const clientNavigation = () => false;
+const serverRender = () => true;
+
+// Preserve server HTML on direct visits. On client navigation let the buy
+// box paint before mounting lower sections and their data subscriptions.
+function BelowProduct({ children }: { children: React.ReactNode }) {
+  const hydrated = React.useSyncExternalStore(subscribeToNothing, clientNavigation, serverRender);
+  const [ready, setReady] = useState(hydrated);
+  useEffect(() => {
+    if (ready) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => React.startTransition(() => setReady(true)));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ready]);
+  return ready ? <>{children}</> : null;
+}
+
 export default function ProductDetailClient({
   params,
   initialProduct = null,
@@ -945,7 +962,6 @@ export default function ProductDetailClient({
   const { addToCart: addToCartContext, refreshCart } = useCart();
   const { items: compareItems, toggle, isInCompare, maxItems } = useCompare();
   const router = useRouter();
-  const { toast } = useToast();
 
   const [product, setProduct] = useState<ProductEx | null>(initialProduct);
 
@@ -975,22 +991,6 @@ export default function ProductDetailClient({
 
   // Site banner (shared with homepage mid-banner)
   const [siteBanner, setSiteBanner] = useState<any>(null);
-
-  // Used for choosing mobile/desktop-specific banner images when both are provided.
-  const [isMobileViewport, setIsMobileViewport] = useState(false);
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(max-width: 767px)');
-    const update = () => setIsMobileViewport(!!mq.matches);
-    update();
-    // Safari < 14 fallback
-    // eslint-disable-next-line deprecation/deprecation
-    mq.addEventListener ? mq.addEventListener('change', update) : mq.addListener(update);
-    return () => {
-      // eslint-disable-next-line deprecation/deprecation
-      mq.removeEventListener ? mq.removeEventListener('change', update) : mq.removeListener(update);
-    };
-  }, []);
 
   // Manual specs (admin-defined) + color variants
   const [manualSpecs, setManualSpecs] = useState<ManualSpecRow[]>([]);
@@ -1435,7 +1435,7 @@ export default function ProductDetailClient({
     });
   };
 
-  const quickAdd = async (id: string, name: string) => {
+  const quickAdd = React.useCallback(async (id: string, name: string) => {
     setAddingId(id);
     try {
       await addToCartContext(id, 1);
@@ -1445,7 +1445,7 @@ export default function ProductDetailClient({
     } finally {
       setAddingId(null);
     }
-  };
+  }, [addToCartContext, t]);
 
   if (loading) {
     return (
@@ -1531,7 +1531,7 @@ export default function ProductDetailClient({
     | null;
   const showBanner = !!banner?.is_active && (!!banner?.image_url || !!banner?.mobile_image_url);
   const bannerSrc =
-    (isMobileViewport && banner?.mobile_image_url ? banner.mobile_image_url : banner?.image_url || banner?.mobile_image_url) as string;
+    (banner?.image_url || banner?.mobile_image_url) as string;
 
   const trustChipsEl = (
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2156,6 +2156,7 @@ export default function ProductDetailClient({
             </aside>
           </div>
 
+          <BelowProduct>
           <div className="mt-10 space-y-10">
             {!isFashionLayout && !outOfStock && <Together key={product.id} product={product} />}
             {showBanner && (
@@ -2165,7 +2166,7 @@ export default function ProductDetailClient({
                     <div className="relative overflow-hidden rounded-2xl border bg-white shadow-sm">
                       <div className="relative w-full h-[180px] sm:h-[220px] md:h-[260px]">
                         <SafeImage
-                          src={bannerSrc}
+                          src={bannerSrc} mobileSrc={banner?.mobile_image_url || undefined}
                           alt={String(banner.title || 'Banner')}
                           fill
                           sizes="(max-width: 768px) 100vw, 1200px"
@@ -2179,7 +2180,7 @@ export default function ProductDetailClient({
                   <div className="relative overflow-hidden rounded-2xl border bg-white shadow-sm">
                     <div className="relative w-full h-[180px] sm:h-[220px] md:h-[260px]">
                       <SafeImage
-                        src={bannerSrc}
+                        src={bannerSrc} mobileSrc={banner?.mobile_image_url || undefined}
                         alt={String(banner?.title || 'Banner')}
                         fill
                         sizes="(max-width: 768px) 100vw, 1200px"
@@ -2270,6 +2271,7 @@ export default function ProductDetailClient({
             </div>
           </section>
           </div>
+          </BelowProduct>
         </div>
       </main>
 
@@ -2298,7 +2300,7 @@ export default function ProductDetailClient({
 
       <div className="lg:hidden h-16" />
 
-      <Footer />
+      <BelowProduct><Footer /></BelowProduct>
     </div>
   );
 }
